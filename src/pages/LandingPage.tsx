@@ -1,9 +1,9 @@
-import { InstitutionalLandingPage } from '@/components/landing/InstitutionalLandingPage';
+import { MarketingLandingPage } from '@/components/landing/MarketingLandingPage';
 
 export default function LandingPage() {
   return (
     <div className="w-full">
-      <InstitutionalLandingPage />
+      <MarketingLandingPage />
     </div>
   );
 }
