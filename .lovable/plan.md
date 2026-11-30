@@ -13,52 +13,92 @@ Scope: `/stock/:ticker` for stocks only. ETF and crypto views stay as they are. 
 - Header, left side: ticker, name, sector, price and day change. Right side: Watch and Add to portfolio as an equal-width pair of outlined buttons.
 - Replace the icon rail with equal-width text tabs, each with a subtitle: Overview (Your decision), Financials (Is it healthy?), News (What changed?), Filings (What is reported?), Backtest (Would a rule work?), Trading Lab (Repeatable habits?). "Quant Lab" becomes "Trading Lab" in the labels only; routes stay the same.
 
-## Phase 1 — Overview
-```text
-GoalPicker (radio, 4 equal tiles)
-┌──────────── 8 cols ────────────┐┌──── 4 cols (sticky) ────┐
-│ [Hold banner if goal = keep]   ││ DecisionPanel            │
-│ QuestionCard ×4–5              ││  $ input · summary list  │
-│ EvidenceConflictCard           ││  3 radio choices · Save  │
-└────────────────────────────────┘└──────────────────────────┘
-EvidenceSection (12 cols): price chart → vital signs → pairs → habits → news|filings
-```
-- **Goal picker:** four options: own for years, trade now, keep holding, just learning. How the default is chosen: (1) the user's last saved choice, (2) keep holding if the ticker is in their holdings, (3) the questionnaire horizon (short horizon → trade), (4) own for years. The choice changes which questions appear, their order, the default chart range (5Y, 3M or since purchase) and the decision options.
-- **QuestionCard:** every card has the same layout:
-  - a number, the question and a fixed-width tag (Strong, Weak or Not enough data)
-  - the answer in plain words
-  - two equal stat tiles
-  - a "For your decision:" line
-  - an Evidence line (source and period) with an Academy link
-- **Question sets:** as in the brief. Each answer comes from existing logic:
-  - business strength, price and growth: the scorecard
-  - swings: the risk metrics
-  - fit with holdings: portfolio fit
-  - trend and habits: the Trading Lab studies plus the Edge check
-  - catalyst: the earnings calendar
-  - possible loss: volatility plus the stop
-  - "keep holding" cards: the saved thesis
-- **Just learning:** a centered coach intro with five tiles and one "Start with the coach" button.
-- **Evidence conflict card:** shown only when the long-term and short-term tags point in opposite directions.
-- **Levels:** Beginner and Intermediate use plain labels. Pro uses technical names. Explanations open one at a time. The card states the grade rule ("A = favorable for a long-term investor").
-- **Decision panel:**
-  - a dollar input that converts risk tiles to dollars
-  - a short status for each question
-  - the "Your call…" disclaimer
-  - three radio options, which depend on the goal
-  - one primary save button
-  - the default 10% / 25% limits, labelled "default" with a link to set your own
-  
-  On mobile the panel moves below the cards and is not sticky.
+## Phase 1 — Overview: a one-screen guided flow
+The Overview fits on one screen, about 1000px tall at 1440px wide, with only a footer line below it. The goal picker and question sets stay as planned; only the layout and flow change.
 
-## Phase 1 — Data behind the answers
-Each section has four parts: a question title, the data, a "How you'd use this" line and a "Feeds: Q#" tag. A section that cannot fill all four moves to a tab. A section with no data is hidden.
-- full-width price chart (existing component) plus six tiles
-- vital signs: 12 tiles with usage hints
-- "Getting bigger?" next to "Delivers on promises?", at equal height
-- "What owning felt like" next to "How much risk?"
-- short-term habits: four study tiles with Edge verdicts
-- news next to filings
+```text
+Row A ┌ ticker/price (3) ┬ "What are you deciding?" 4-segment radio (6) ┬ Watch | Add (3) ┐
+Row B ┌ PriceStrip: ~140px line + 50-day avg + volume · range buttons · 3M,1Y,day range,50d ┐
+Row C ┌ StepList (4)          ┬ step content (8, min-height ~560px)                  ┐
+      │ Should I own INTC?    │ Setup / Question n of N / Summary / Saved          │
+      │ 2 of 5 reviewed ▓▓░░  │                                                    │
+      │ Your setup $1,000·20% │                                                    │
+      │ ① … ⑤ (dot + short)   │                                                    │
+      │ Your decision         │ ← previous          [Next: … →] (one primary)      │
+Footer: Financials · News · Filings · Backtest · Trading Lab · "Educational, not investment advice"
+```
+
+### Steps
+1. **Setup** (skipped for Keep holding): an amount field with $500 / $1,000 / $5,000 chips, and a drop-limit question with 10 / 20 / 30 / 50% chips. The limit is prefilled from the questionnaire, and a live line reads "On $1,000, a 20% drop means $800". The button reads "Start: question 1 →".
+2. **Question steps**, one at a time:
+   - a header, "Question n of N · {question}", with a fixed-width data-quality tag: Solid data, Thin data, Not enough data or Example
+   - the answer, two tiles and a small comparison bar chart
+   - "For your decision", the evidence line and the lesson link
+   - Back and Next buttons; the last question's button reads "See my summary", "Build my trade plan" or "Review my position"
+   
+   Opening a question marks it reviewed.
+3. **Summary:**
+   - one row per question, which can be tapped to revisit; unreviewed rows read "Not reviewed yet: tap to review"
+   - the evidence-disagrees note, when it applies
+   - the disclaimer
+   - three large equal choice buttons, each with a one-line meaning
+   - Save stays disabled until a choice is made
+   
+   The decision appears only here.
+4. **Saved:**
+   - "You chose {choice} on {TICKER}"
+   - what was saved: reasons, price, setup
+   - three tiles: next check-in, what we'll check, setup
+   - next actions: Compare with a peer, Evaluate another, My decisions
+   - "Edit this decision"
+
+### Swings question
+The question compares the stock with the user's own limit: ratio = worst drop ÷ limit. The worst drop comes from the resolver (1-year maximum drawdown).
+
+Verdict and short answer, where *limit* is the user's drop limit:
+
+| Worst drop | Verdict |
+|---|---|
+| Up to 1× the limit | Yes |
+| Up to about 2.5× the limit | Only at a smaller size |
+| More than that | Likely not |
+
+Pure function: `swingsVerdict(drawdown, limit)`. The exact cut-offs come from your rule (≥64% / ≥25%). Before building I'll confirm how those percentages map onto the ratio, and I'll test each boundary.
+
+Tiles and bars: your limit, a typical bad month (5th-percentile 21-day return) and the worst drop, all labelled "On $X invested".
+
+### In-place explainers
+`ExplainerSwap` replaces the comparison area with an explanation, and "Back to comparison" restores it. Worst drop comes first, then volatility, beta and P/E.
+
+The worst-drop explainer has:
+- a mini chart of peak → low → now, using the real peak and low prices and dates from the snapshot bars
+- five points: what it is; $X at the peak became $Y at the low; it is worth $Z today, N% below the peak; why selling near the low matters; history, not a forecast
+
+### Just learning
+It runs the long-term question set. Each step opens with "Your turn first: {question}?" and three options. Then it shows "You said X. That matches the evidence" or "The evidence points to Y", followed by the explanation. Guesses are saved with coach progress.
+
+### Mobile
+The step list collapses into a progress bar with "Step n of N", and the list opens in a drawer. Content runs full width, with a sticky Back/Next bar at the bottom.
+
+### State model
+`useDecisionFlow(ticker, goal)` is a reducer that holds the following for each goal:
+- `step` (setup | q1…qN | summary | saved)
+- `reviewed: Set<qid>`
+- `guesses: Record<qid, option>`
+- `choice`
+
+Moving between steps is free, and Next follows the linear order. Flow state is kept in sessionStorage for each ticker and goal, so a reload resumes the flow. Durable data goes to Cloud.
+
+### Removed from Overview
+- the long "All the data behind the answers" section
+- the CandidateEvaluation wrapper and its panels' layout
+- the Key Metrics carousel
+- the full chart block
+- the vital-signs grid
+- the risk, performance and habit sections
+- the news and filings previews
+
+Each data point now lives as evidence inside its question. The detailed data stays in the tabs.
 
 ## Phase 1 — Edge check
 A pure module, `src/lib/evaluation/edgeCheck.ts`, runs four tests on each study:
@@ -69,39 +109,52 @@ A pure module, `src/lib/evaluation/edgeCheck.ts`, runs four tests on each study:
 
 The verdict is Real pattern, Weak or Probably noise. Directive study copy (MACD, Price Targets) is rewritten as a description of what happened historically.
 
-## Schema changes (`ticker_theses`)
-Add nullable columns:
-- `goal` (own / trade / hold / learn)
-- `decision` (buy / watch / pass / take / keep / trim / sell)
-- `reasons` jsonb (each question's status and answer at save time)
-- `amount_usd`
-- `recheck_at` timestamptz, set to the next earnings date, or 90 days out when none is known
-
-Add an index on `(user_id, recheck_at)`.
-
-The last goal is stored per user in a new `user_page_preferences` table: `user_id` pk, `stock_goal`, owner-only RLS, with grants. The re-check needs no cron in this pass: due re-checks appear as a badge on the page and in My Research.
+## Schema and persistence
+- New columns on `ticker_theses`, all nullable:
+  - `goal`
+  - `decision`
+  - `reasons` jsonb (each question's status and answer)
+  - `amount_usd`
+  - `drop_limit_pct`
+  - `price_at_decision`
+  - `recheck_at` (next earnings, or 90 days out), with an index on `(user_id, recheck_at)`
+- New table `user_page_preferences`, keyed on `user_id`:
+  - `stock_goal`
+  - `setup_amount_usd`
+  - `drop_limit_pct`
+  - owner-only RLS, with grants
+- New columns on `coach_sessions`: `guesses` jsonb, plus `goal`.
+- Guests keep setup values and progress in sessionStorage. Saving prompts sign-in through AuthGateDialog.
+- No cron in this pass: due re-checks show as a badge.
 
 ## Component tree
-- New, in `src/components/research/decision/`:
-  - GoalPicker
-  - QuestionCard
-  - questionSets.ts (pure question-set logic, tested)
-  - HoldBanner
-  - EvidenceConflictCard
-  - DecisionPanel
-  - EvidenceSection
-  - VitalSigns
-  - HabitsSection
+- `src/components/research/decision/`:
+  - DecisionOverview (Rows A–C plus the footer)
+  - GoalSwitch
+  - PriceStrip, which reuses the snapshot bars and existing chart primitives
+  - StepList and MobileStepBar
+  - SetupStep
+  - QuestionStep, with ComparisonBars
+  - ExplainerSwap, with DrawdownExplainer
+  - SummaryStep
+  - SavedStep
+  - questionSets.ts, swingsVerdict.ts and useDecisionFlow.ts
 - Reused:
-  - RolePanel logic, moved into the "Does it fit" and "Is it a strong business?" answers
-  - ScorecardPanel logic, used by the question answers
-  - PortfolioFitPanel logic, used by the fit and size questions
-  - ThesisFields, used in the decision save
-  - CoachMode
-  - metricGlossary
-  - the existing chart, Key Financials, news and filings components
-- Retired from the Overview: the CandidateEvaluation wrapper, the panels' current layout, the Key Metrics carousel, the duplicate ticker search, and the pattern blocks that have no data
-- Renamed: Quant Lab → Trading Lab, in labels only
+  - role, scorecard and portfolio-fit logic, used as question answers
+  - ThesisFields, in the summary reasons
+  - CoachMode content, in Just learning
+  - metricGlossary, in the explainers
+  - the metrics resolver
+- The ALAOverviewTab body for stocks is replaced by DecisionOverview. ETF and crypto views are untouched.
+
+## Phase 2 (deferred)
+- Notification emails for re-checks
+- The Investor Policy Statement editor
+- Edge check across all Trading Lab studies
+- The question layout on the Financials, News and Filings tabs
+- "Compare with a peer" side by side, linked to a stub list for now
+- Explainers beyond the four named
+- The ETF and crypto views
 
 ## Layout and symmetry rules (added to AGENTS.md)
 - Grid: 12 columns, 1200px max width, 24px gutters.
@@ -111,16 +164,11 @@ The last goal is stored per user in a new `user_page_preferences` table: `user_i
 - Buttons: one solid primary button per view in #2563EB. Everything else is outlined.
 - Accessibility: a 2px focus ring, radio semantics for the choice controls, and text no smaller than 12px.
 
-## Phase 2 (deferred)
-- Email or in-app notifications for re-checks, using a scheduled job
-- A "Set your own limits" Investor Policy Statement editor, linked for now
-- Full Edge check on the Trading Lab page for every study (Phase 1 covers the four shown)
-- Applying the same question layout to the Financials, News and Filings tabs
-- Bringing the ETF and crypto views to this design
-
 ## Technical details
 - Resolver: a TanStack Query hook that combines `useTickerSnapshot` (prices: beta from 1 year against SPY, volatility from 1 year of daily returns annualised, returns) with `useComprehensiveFundamentals` (SEC: ROE, revenue growth as TTM year over year, margins). Each metric has exactly one named source in a registry, `src/lib/metrics/registry.ts`. The scorecard's peer values keep their own peer period, and the card shows that period.
 - Tests:
   - `src/test/metricsResolver.test.ts` covers the four INTC conflicts.
   - `edgeCheck.test.ts` covers each threshold and the BH correction.
   - `questionSets.test.ts` covers the goal defaults.
+  - `swingsVerdict.test.ts` covers each verdict boundary.
+  - `useDecisionFlow.test.ts` covers the reviewed and progress state and Next order.
