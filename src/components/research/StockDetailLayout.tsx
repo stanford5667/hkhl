@@ -24,6 +24,8 @@ export interface StockDetailTab {
   icon: React.ElementType;
   shortLabel?: string;
   color?: string; // Tailwind color class (e.g., 'blue', 'emerald', 'violet')
+  /** The question this tab answers, shown under its label. */
+  question?: string;
 }
 
 interface StockDetailLayoutProps {
@@ -41,6 +43,9 @@ interface StockDetailLayoutProps {
   onWatch?: () => void;
   isWatching?: boolean;
   onAddToPortfolio?: () => void;
+  sector?: string;
+  /** Optional middle slot of the header row (e.g. the goal switch on the stock Overview). */
+  headerCenter?: ReactNode;
 }
 
 // Color classes for each tab category
@@ -57,7 +62,6 @@ const tabColorClasses: Record<string, { active: string; indicator: string }> = {
 export function StockDetailLayout({
   ticker,
   companyName,
-  exchange,
   activeTab,
   onTabChange,
   tabs,
@@ -69,177 +73,70 @@ export function StockDetailLayout({
   onWatch,
   isWatching,
   onAddToPortfolio,
+  sector,
+  headerCenter,
 }: StockDetailLayoutProps) {
   const isPositive = (change || 0) >= 0;
-  const navigate = useNavigate();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isSearchFocused, setIsSearchFocused] = useState(false);
-
-  const handleSearch = () => {
-    const normalized = searchQuery.toUpperCase().trim();
-    if (!normalized) return;
-    navigate(`/stock/${normalized}`);
-    setSearchQuery('');
-  };
+  const btn = 'inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
   return (
-    <div className="flex h-[calc(100vh-56px-64px)] md:h-[calc(100vh-64px)]">
-      {/* Left Sidebar - Icon tabs, sticky */}
-      <div className="hidden md:flex flex-col w-16 lg:w-24 border-r-2 border-primary/20 bg-card shrink-0 shadow-lg">
-        {/* Back button */}
-        {onBack && (
-          <TooltipProvider delayDuration={0}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  onClick={onBack}
-                  className="w-full h-14 lg:h-16 flex items-center justify-center hover:bg-accent text-muted-foreground hover:text-foreground transition-colors border-b border-border"
-                >
-                  <ArrowLeft className="h-5 w-5 lg:h-6 lg:w-6" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="right">
-                <p>Go back</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        )}
-        
-        {/* Tab icons */}
-        <nav className="flex-1 py-2">
-          <TooltipProvider delayDuration={0}>
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              const colors = tabColorClasses[tab.color || 'primary'];
-              
-              return (
-                <Tooltip key={tab.id}>
-                  <TooltipTrigger asChild>
-                    <button
-                      onClick={() => onTabChange(tab.id)}
-                      className={cn(
-                        "w-full h-16 lg:h-[72px] flex flex-col items-center justify-center gap-1.5 transition-all relative group",
-                        isActive 
-                          ? `${colors.active} shadow-md` 
-                          : "text-muted-foreground hover:text-foreground hover:bg-accent"
-                      )}
-                    >
-                      <Icon className={cn(
-                        "h-5 w-5 lg:h-6 lg:w-6 transition-transform",
-                        isActive && "scale-110"
-                      )} />
-                      <span className={cn(
-                        "text-[9px] lg:text-[10px] font-semibold leading-tight text-center px-1 uppercase tracking-wide",
-                        isActive ? "text-white" : "text-muted-foreground group-hover:text-foreground"
-                      )}>
-                        {tab.shortLabel || tab.label.split(' ')[0]}
-                      </span>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right">
-                    <p>{tab.label}</p>
-                  </TooltipContent>
-                </Tooltip>
-              );
-            })}
-          </TooltipProvider>
-        </nav>
-      </div>
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Sticky Header with Search */}
-        <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-sm border-b border-border">
-          <div className="flex items-center gap-2 p-2 md:p-3">
-            {/* Mobile back button */}
+    <div className="flex h-[calc(100vh-56px-64px)] flex-col md:h-[calc(100vh-64px)]">
+      <div className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-sm">
+        <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-3 px-3 py-3 md:grid-cols-12 md:gap-6 md:px-4">
+          <div className="flex min-w-0 items-center gap-2 md:col-span-3">
             {onBack && (
-              <Button 
-                variant="ghost" 
-                size="icon" 
-                onClick={onBack}
-                className="md:hidden h-8 w-8 shrink-0"
-              >
+              <Button variant="ghost" size="icon" onClick={onBack} className="h-8 w-8 shrink-0" aria-label="Go back">
                 <ArrowLeft className="h-4 w-4" />
               </Button>
             )}
-            
-            {/* Search Input - Always visible */}
-            <div className="relative flex-1">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleSearch()}
-                onFocus={() => setIsSearchFocused(true)}
-                onBlur={() => setIsSearchFocused(false)}
-                placeholder={ticker}
-                className={cn(
-                  "pl-8 pr-16 h-8 md:h-9 text-sm bg-secondary/50 border-border",
-                  isSearchFocused && "ring-1 ring-primary"
+            <div className="min-w-0">
+              <div className="flex items-baseline gap-2">
+                <h1 className="text-lg font-bold text-foreground">{ticker}</h1>
+                {price != null && <span className="text-base font-semibold tabular-nums text-foreground">${price.toFixed(2)}</span>}
+                {changePercent != null && (
+                  <span className={cn('inline-flex items-center gap-0.5 text-xs font-medium tabular-nums', isPositive ? 'text-success' : 'text-destructive')}>
+                    {isPositive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                    {isPositive ? '+' : ''}{changePercent.toFixed(2)}%
+                  </span>
                 )}
-              />
-              <Button
-                onClick={handleSearch}
-                disabled={!searchQuery.trim()}
-                size="sm"
-                variant="ghost"
-                className="absolute right-1 top-1/2 -translate-y-1/2 h-6 px-2 text-xs"
-              >
-                <ArrowRight className="h-3 w-3" />
-              </Button>
+              </div>
+              <p className="truncate text-xs text-muted-foreground">{[companyName, sector].filter(Boolean).join(' · ')}</p>
             </div>
-
+          </div>
+          <div className="min-w-0 md:col-span-6">{headerCenter}</div>
+          <div className="grid grid-cols-2 gap-2 md:col-span-3">
             {onWatch && (
-              <Button variant="outline" size="sm" onClick={onWatch} className="h-8 md:h-9 gap-1.5 shrink-0" aria-label={isWatching ? 'Watching' : 'Watch'}>
-                <Star className={cn('h-4 w-4', isWatching && 'fill-primary text-primary')} />
-                <span className="hidden sm:inline">{isWatching ? 'Watching' : 'Watch'}</span>
-              </Button>
+              <button type="button" onClick={onWatch} className={btn} aria-pressed={!!isWatching}>
+                <Star className={cn('h-4 w-4', isWatching && 'fill-primary text-primary')} />{isWatching ? 'Watching' : 'Watch'}
+              </button>
             )}
             {onAddToPortfolio && (
-              <Button size="sm" onClick={onAddToPortfolio} className="h-8 md:h-9 gap-1.5 shrink-0" aria-label="Add to portfolio">
-                <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline">Add to portfolio</span>
-              </Button>
+              <button type="button" onClick={onAddToPortfolio} className={btn}>
+                <Plus className="h-4 w-4" />Add to portfolio
+              </button>
             )}
-
-          </div>
-
-          {/* Mobile tab bar - improved scroll and touch */}
-          <div className="md:hidden overflow-x-auto scrollbar-hide bg-card border-b-2 border-primary/20 shadow-md">
-            <div className="flex min-w-max snap-x snap-mandatory">
-              {tabs.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = activeTab === tab.id;
-                const colors = tabColorClasses[tab.color || 'primary'];
-                
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => onTabChange(tab.id)}
-                    className={cn(
-                      "flex flex-col items-center gap-0.5 px-3 sm:px-4 py-2.5 sm:py-3 text-[9px] sm:text-[10px] font-semibold whitespace-nowrap transition-all relative uppercase tracking-wide snap-start",
-                      isActive 
-                        ? `${colors.active}` 
-                        : "text-muted-foreground hover:text-foreground hover:bg-accent active:bg-accent"
-                    )}
-                  >
-                    <Icon className={cn(
-                      "h-3.5 w-3.5 sm:h-4 sm:w-4 transition-transform",
-                      isActive && "scale-110"
-                    )} />
-                    <span>{tab.shortLabel || tab.label.split(' ')[0]}</span>
-                  </button>
-                );
-              })}
-            </div>
           </div>
         </div>
+        <nav aria-label="Stock sections" className="overflow-x-auto scrollbar-hide border-t border-border">
+          <div role="tablist" className="mx-auto grid min-w-max max-w-[1200px] md:min-w-0" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(112px, 1fr))` }}>
+            {tabs.map(tab => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button key={tab.id} type="button" role="tab" aria-selected={isActive} onClick={() => onTabChange(tab.id)}
+                  className={cn('flex flex-col items-center gap-0.5 border-b-2 px-2 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                    isActive ? 'border-cta text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+                  <span className="text-sm font-semibold">{tab.label}</span>
+                  {tab.question && <span className="text-xs text-muted-foreground">{tab.question}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
 
-        {/* Scrollable Content (pad for mobile bottom nav + iOS safe area) */}
-        <div className="flex-1 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))]">
-          {children}
-        </div>
+      {/* Scrollable content (pad for mobile bottom nav + iOS safe area) */}
+      <div className="flex-1 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))]">
+        {children}
       </div>
     </div>
   );
@@ -247,13 +144,13 @@ export function StockDetailLayout({
 
 // Default tabs for public stock view (stocks with full financials)
 export const DEFAULT_STOCK_TABS: StockDetailTab[] = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard, color: 'blue' },
-  { id: 'financials', label: 'Financials', icon: BarChart3, color: 'emerald' },
-  { id: 'quant-lab', label: 'Quant Lab', icon: FlaskConical, shortLabel: 'Quant', color: 'violet' },
-  { id: 'backtest', label: 'Backtest', icon: Beaker, color: 'primary' },
-  { id: 'news', label: 'News', icon: Newspaper, color: 'amber' },
-  { id: 'sec', label: 'SEC Filings', icon: FileText, shortLabel: 'SEC', color: 'cyan' },
-  { id: 'analyst-social', label: 'Analyst & Social', icon: MessageCircle, shortLabel: 'Social', color: 'rose' },
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard, question: 'Your decision' },
+  { id: 'financials', label: 'Financials', icon: BarChart3, question: 'Is it healthy?' },
+  { id: 'news', label: 'News', icon: Newspaper, question: 'What changed?' },
+  { id: 'sec', label: 'Filings', icon: FileText, question: 'What is reported?' },
+  { id: 'backtest', label: 'Backtest', icon: Beaker, question: 'Would a rule work?' },
+  { id: 'quant-lab', label: 'Trading Lab', icon: FlaskConical, question: 'Repeatable habits?' },
+  { id: 'analyst-social', label: 'Analyst & Social', icon: MessageCircle, question: 'What do others say?' },
 ];
 
 // Re-export the tab type

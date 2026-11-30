@@ -1043,6 +1043,8 @@ export type Database = {
           answers: Json
           completed_at: string | null
           created_at: string
+          goal: string | null
+          guesses: Json | null
           id: string
           step: number
           ticker: string
@@ -1053,6 +1055,8 @@ export type Database = {
           answers?: Json
           completed_at?: string | null
           created_at?: string
+          goal?: string | null
+          guesses?: Json | null
           id?: string
           step?: number
           ticker: string
@@ -1063,6 +1067,8 @@ export type Database = {
           answers?: Json
           completed_at?: string | null
           created_at?: string
+          goal?: string | null
+          guesses?: Json | null
           id?: string
           step?: number
           ticker?: string
@@ -6714,11 +6720,18 @@ export type Database = {
       }
       ticker_theses: {
         Row: {
+          amount_usd: number | null
           bear_case: string | null
           bull_case: string | null
           company_id: string | null
           created_at: string
+          decision: string | null
+          drop_limit_pct: number | null
+          goal: string | null
           id: string
+          price_at_decision: number | null
+          reasons: Json | null
+          recheck_at: string | null
           reviewed_at: string | null
           sell_condition: string | null
           target_type: string
@@ -6728,11 +6741,18 @@ export type Database = {
           watchlist_id: string | null
         }
         Insert: {
+          amount_usd?: number | null
           bear_case?: string | null
           bull_case?: string | null
           company_id?: string | null
           created_at?: string
+          decision?: string | null
+          drop_limit_pct?: number | null
+          goal?: string | null
           id?: string
+          price_at_decision?: number | null
+          reasons?: Json | null
+          recheck_at?: string | null
           reviewed_at?: string | null
           sell_condition?: string | null
           target_type?: string
@@ -6742,11 +6762,18 @@ export type Database = {
           watchlist_id?: string | null
         }
         Update: {
+          amount_usd?: number | null
           bear_case?: string | null
           bull_case?: string | null
           company_id?: string | null
           created_at?: string
+          decision?: string | null
+          drop_limit_pct?: number | null
+          goal?: string | null
           id?: string
+          price_at_decision?: number | null
+          reasons?: Json | null
+          recheck_at?: string | null
           reviewed_at?: string | null
           sell_condition?: string | null
           target_type?: string
@@ -7157,6 +7184,30 @@ export type Database = {
           metadata?: Json | null
           title?: string
           type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_page_preferences: {
+        Row: {
+          drop_limit_pct: number | null
+          setup_amount_usd: number | null
+          stock_goal: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          drop_limit_pct?: number | null
+          setup_amount_usd?: number | null
+          stock_goal?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          drop_limit_pct?: number | null
+          setup_amount_usd?: number | null
+          stock_goal?: string | null
+          updated_at?: string
           user_id?: string
         }
         Relationships: []

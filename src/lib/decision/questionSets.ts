@@ -1,0 +1,359 @@
+import type { AcademyLessonKey } from '@/data/academyLinks';
+import type { ExperienceLevel } from '@/hooks/useExperienceLevel';
+import type { FactorScore, MetricScore } from '@/lib/evaluation/scoreFactors';
+import type { FitResult } from '@/lib/evaluation/portfolioFit';
+import { DEFAULT_LIMITS, type PeerMetric, type PeerStatsResponse } from '@/lib/evaluation/types';
+import type { ResolvedMetrics } from '@/lib/metrics/resolveMetrics';
+import { EDGE_LABEL, type EdgeResult } from './edgeCheck';
+import { swingsVerdict } from './swingsVerdict';
+import type { Goal } from './goals';
+import type { DrawdownPath, PriceBar } from './priceStats';
+import { pct, shortDate, times, usd } from './format';
+
+export type Status = 'good' | 'mixed' | 'bad' | 'unknown';
+export type DataQuality = 'solid' | 'thin' | 'none' | 'example';
+export const QUALITY_LABEL: Record<DataQuality, string> = { solid: 'Solid data', thin: 'Thin data', none: 'Not enough data', example: 'Example' };
+export type ExplainerId = 'drawdown' | 'volatility' | 'beta' | 'pe';
+
+export interface Tile { label: string; value: string }
+export interface ChartBar { label: string; value: number; display: string; tone?: 'limit' | 'stock' | 'neutral' }
+export interface QuestionView {
+  id: string;
+  title: string;
+  short: string;
+  answer: string;
+  status: Status;
+  quality: DataQuality;
+  tiles: [Tile, Tile];
+  bars: ChartBar[];
+  barsCaption?: string;
+  forDecision: string;
+  evidence: string;
+  lesson?: AcademyLessonKey;
+  explainer?: ExplainerId;
+  link?: { label: string; tab: string };
+  learn?: { options: [string, string, string]; correct: 0 | 1 | 2 };
+  /** Which way this answer leans, for the "evidence disagrees" note. */
+  horizon?: 'long' | 'short';
+}
+
+export interface QuestionContext {
+  ticker: string;
+  level: ExperienceLevel;
+  amount: number;
+  limit: number;
+  metrics: ResolvedMetrics;
+  peer: PeerStatsResponse | null;
+  factors: Record<'quality' | 'valuation' | 'growth', FactorScore>;
+  ownPeAvg: { avg: number; years: number } | null;
+  bars: PriceBar[];
+  drawdown: DrawdownPath | null;
+  price: number | null;
+  fitState: 'guest' | 'empty' | 'loading' | 'ready';
+  fit: FitResult | null;
+  holding: { shares: number; costPerShare: number | null; since: string | null } | null;
+  heldWeight: number | null;
+  thesis: { bull_case: string | null; sell_condition: string | null; created_at: string; price_at_decision: number | null } | null;
+  nextEarnings: string | null;
+  habit: { edge: EdgeResult; n: number } | null;
+  setup: { edge: EdgeResult; n: number; todayGap: number | null } | null;
+}
+
+const NA = 'Not enough data';
+const plain = (c: QuestionContext) => c.level !== 'pro';
+const L = (c: QuestionContext, p: string, pro: string) => (plain(c) ? p : pro);
+const v = (c: QuestionContext, id: keyof ResolvedMetrics) => c.metrics[id]?.value ?? null;
+const fmtPct = (x: number | null, signed = true) => (x == null ? NA : pct(x, 1, signed));
+const on = (c: QuestionContext) => `on ${usd(c.amount)}`;
+const median = (s: number[]) => { const a = [...s].sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
+const peerMedian = (c: QuestionContext, m: PeerMetric) => { const vals = c.peer?.stats?.[m]?.values; return vals?.length ? median(vals) : null; };
+const gradeStatus = (f: FactorScore): Status => (!f.grade ? 'unknown' : f.grade <= 'B' ? 'good' : f.grade === 'C' ? 'mixed' : 'bad');
+const gradeQuality = (f: FactorScore): DataQuality => (!f.grade ? 'none' : Math.min(...f.metrics.map(m => m.peerCount)) < 20 ? 'thin' : 'solid');
+const GRADE_RULE = 'A = favorable for a long-term investor';
+const peerEvidence = (c: QuestionContext, f: FactorScore) => {
+  const n = f.metrics[0]?.peerCount;
+  return `SEC annual filings${c.peer?.fundamentalsYear ? ` FY${c.peer.fundamentalsYear}` : ''}${n ? ` · ${n} ${c.peer?.sector ?? 'sector'} peers` : ''}`;
+};
+const pickGradeOption = (f: FactorScore): 0 | 1 | 2 => (!f.grade ? 1 : f.grade <= 'B' ? 0 : f.grade === 'C' ? 1 : 2);
+const metricOf = (f: FactorScore, m: PeerMetric): MetricScore | undefined => f.metrics.find(x => x.metric === m);
+
+function factorAnswer(f: FactorScore, good: string, mid: string, bad: string) {
+  if (!f.grade) return { short: NA, answer: f.unavailableReason ?? NA };
+  const short = f.grade <= 'B' ? good : f.grade === 'C' ? mid : bad;
+  return { short, answer: `Grade ${f.grade}: ${short.toLowerCase()} (${GRADE_RULE}).` };
+}
+
+function stockVsMedian(c: QuestionContext, m: PeerMetric, own: number | null, unit: 'pct' | 'x'): ChartBar[] {
+  const med = peerMedian(c, m);
+  if (own == null || med == null) return [];
+  const medV = unit === 'pct' ? med * 100 : med;
+  const d = (x: number) => (unit === 'pct' ? pct(x) : times(x));
+  return [{ label: c.ticker, value: own, display: d(own), tone: 'stock' }, { label: 'Sector median', value: medV, display: d(medV), tone: 'neutral' }];
+}
+
+// ---------- Own for years ----------
+function strongBusiness(c: QuestionContext): QuestionView {
+  const f = c.factors.quality;
+  const a = factorAnswer(f, 'Stronger than most peers', 'About average', 'Weaker than most peers');
+  return {
+    id: 'business', title: 'Is it a strong business?', ...a, status: gradeStatus(f), quality: gradeQuality(f), horizon: 'long',
+    tiles: [{ label: L(c, 'Profit on owners\' money', 'ROE'), value: fmtPct(v(c, 'roe')) }, { label: L(c, 'Profit per $1 of sales', 'Net margin'), value: fmtPct(v(c, 'net_margin')) }],
+    bars: stockVsMedian(c, 'roe', v(c, 'roe'), 'pct'), barsCaption: L(c, 'Profit on owners\' money', 'ROE'),
+    forDecision: 'Long-term owners want a business that earns well on its capital.',
+    evidence: peerEvidence(c, f), lesson: 'moat',
+    learn: { options: ['Stronger than most peers', 'About average', 'Weaker than most peers'], correct: pickGradeOption(f) },
+  };
+}
+
+function fairPrice(c: QuestionContext): QuestionView {
+  const f = c.factors.valuation;
+  const pe = v(c, 'pe');
+  const a = pe == null ? { short: NA, answer: 'Profits are near zero or negative, so P/E can\'t judge the price.' } : factorAnswer(f, 'Cheaper than most peers', 'Priced like peers', 'Pricier than most peers');
+  const bars = stockVsMedian(c, 'pe', pe, 'x');
+  if (bars.length && c.ownPeAvg) bars.push({ label: `Own ${c.ownPeAvg.years}-yr avg`, value: c.ownPeAvg.avg, display: times(c.ownPeAvg.avg), tone: 'neutral' });
+  return {
+    id: 'price', title: 'Is the price fair?', ...a, status: pe == null ? 'unknown' : gradeStatus(f), quality: pe == null ? 'none' : gradeQuality(f), horizon: 'long',
+    tiles: [{ label: L(c, 'Price vs. profit', 'P/E'), value: pe == null ? NA : times(pe) }, { label: L(c, 'Its usual level', `Own ${c.ownPeAvg?.years ?? 5}-yr avg P/E`), value: c.ownPeAvg ? times(c.ownPeAvg.avg) : NA }],
+    bars, barsCaption: L(c, 'Price vs. profit', 'P/E'),
+    forDecision: 'Paying more than peers only works if growth keeps delivering.',
+    evidence: peerEvidence(c, f), lesson: 'comparativeAnalysis', explainer: 'pe',
+    learn: { options: ['Cheaper than most peers', 'Priced like peers', 'Pricier than most peers'], correct: pe == null ? 1 : pickGradeOption(f) },
+  };
+}
+
+function growing(c: QuestionContext): QuestionView {
+  const f = c.factors.growth;
+  const a = factorAnswer(f, 'Growing faster than peers', 'Growing like peers', 'Growing slower than peers');
+  return {
+    id: 'growth', title: 'Is it growing?', ...a, status: gradeStatus(f), quality: gradeQuality(f), horizon: 'long',
+    tiles: [{ label: L(c, 'Sales growth', 'Revenue growth'), value: fmtPct(v(c, 'revenue_growth')) }, { label: L(c, 'Profit growth', 'EPS growth'), value: fmtPct(v(c, 'eps_growth')) }],
+    bars: stockVsMedian(c, 'revenue_growth', v(c, 'revenue_growth'), 'pct'), barsCaption: L(c, 'Sales growth', 'Revenue growth'),
+    forDecision: 'Growth is what lets a company grow into its price over the years.',
+    evidence: peerEvidence(c, f), lesson: 'findingGrowth',
+    learn: { options: ['Growing faster than peers', 'Growing like peers', 'Growing slower than peers'], correct: pickGradeOption(f) },
+  };
+}
+
+export function swingsQuestion(c: QuestionContext): QuestionView {
+  const dd = v(c, 'max_drawdown_1y');
+  const month = v(c, 'bad_month');
+  const base = { id: 'swings', title: 'Can I live with the swings?', lesson: 'riskBasics' as const, explainer: 'drawdown' as const, horizon: 'long' as const,
+    forDecision: 'Selling in a drop locks in the loss, so size to a fall you can sit through.',
+    evidence: `Polygon daily closes · past 12 months`, learn: { options: ['Yes, within my limit', 'Only at a smaller size', 'Likely not at this size'] as [string, string, string], correct: 1 as 0 | 1 | 2 } };
+  const limitLoss = -(c.amount * c.limit) / 100;
+  if (dd == null) {
+    return { ...base, short: NA, answer: 'Not enough price history to measure its worst drop.', status: 'unknown', quality: 'none',
+      tiles: [{ label: `Worst drop last year, ${on(c)}`, value: NA }, { label: `Your limit (${c.limit}%), ${on(c)}`, value: usd(limitLoss) }], bars: [] };
+  }
+  const s = swingsVerdict(dd / 100, c.limit);
+  const ddLoss = (c.amount * dd) / 100;
+  const answer = s.ratio <= 1 ? `Its worst drop was within the ${c.limit}% you said you could handle.` : `Its worst drop was ${s.ratio.toFixed(1)}× the ${c.limit}% you said you could handle.`;
+  const bars: ChartBar[] = [{ label: 'Your limit', value: limitLoss, display: usd(limitLoss), tone: 'limit' }];
+  if (month != null) bars.push({ label: 'A typical bad month', value: (c.amount * month) / 100, display: usd((c.amount * month) / 100), tone: 'neutral' });
+  bars.push({ label: 'Worst drop', value: ddLoss, display: usd(ddLoss), tone: 'stock' });
+  return {
+    ...base, short: s.label, answer, status: s.verdict === 'yes' ? 'good' : s.verdict === 'smaller' ? 'mixed' : 'bad', quality: 'solid',
+    tiles: [{ label: `Worst drop last year, ${on(c)}`, value: usd(ddLoss) }, { label: `Your limit (${c.limit}%), ${on(c)}`, value: usd(limitLoss) }],
+    bars, barsCaption: `On ${usd(c.amount)} invested`,
+    learn: { ...base.learn, correct: s.verdict === 'yes' ? 0 : s.verdict === 'smaller' ? 1 : 2 },
+  };
+}
+
+function fits(c: QuestionContext): QuestionView {
+  const base = { id: 'fit', title: 'Does it fit what I own?', lesson: 'riskConstraints' as const, horizon: 'long' as const,
+    forDecision: `Limits are the default ${DEFAULT_LIMITS.single * 100}% per stock and ${DEFAULT_LIMITS.sector * 100}% per sector.`,
+    learn: { options: ['Fits within my limits', 'Fits at a small size', 'Adds too much of one sector'] as [string, string, string], correct: 1 as 0 | 1 | 2 } };
+  if (c.fitState !== 'ready' || !c.fit) {
+    const answer = c.fitState === 'guest' ? 'Sign in and add holdings to see how it fits.' : c.fitState === 'loading' ? 'Checking your holdings…' : 'Add holdings with share counts to see how it fits.';
+    return { ...base, short: NA, answer, status: 'unknown', quality: 'none', evidence: 'Your holdings',
+      tiles: [{ label: 'Suggested size', value: NA }, { label: 'Sector after adding', value: NA }], bars: [] };
+  }
+  const f = c.fit;
+  const over = f.warnings.length > 0;
+  const sector = c.peer?.sector ?? 'Sector';
+  return {
+    ...base, short: over ? 'Over a default limit' : 'Fits within default limits', answer: over ? f.warnings[0] : f.sizingNote,
+    status: over ? 'bad' : 'good', quality: f.missingPrices.length ? 'thin' : 'solid',
+    tiles: [{ label: 'Suggested size', value: pct(f.suggestedWeight * 100, 1, false) }, { label: `${sector} after adding`, value: pct(f.sectorWeightAfter * 100, 0, false) }],
+    bars: [
+      { label: `${sector} now`, value: f.sectorWeightBefore * 100, display: pct(f.sectorWeightBefore * 100, 0, false), tone: 'neutral' },
+      { label: 'After adding', value: f.sectorWeightAfter * 100, display: pct(f.sectorWeightAfter * 100, 0, false), tone: 'stock' },
+      { label: 'Sector limit (default)', value: DEFAULT_LIMITS.sector * 100, display: pct(DEFAULT_LIMITS.sector * 100, 0, false), tone: 'limit' },
+    ],
+    barsCaption: 'Share of your portfolio',
+    evidence: `Your ${f.holdingsUsed.length} sized holdings · 1 year of daily closes`,
+    learn: { ...base.learn, correct: over ? 2 : f.suggestedWeight < DEFAULT_LIMITS.single / 2 ? 1 : 0 },
+  };
+}
+
+// ---------- Trade now ----------
+function trend(c: QuestionContext): QuestionView {
+  const s50 = v(c, 'sma50'), s200 = v(c, 'sma200'), p = c.price ?? c.bars.at(-1)?.close ?? null;
+  const g50 = p && s50 ? (p / s50 - 1) * 100 : null, g200 = p && s200 ? (p / s200 - 1) * 100 : null;
+  const up = g50 != null && g50 > 0, up200 = g200 != null && g200 > 0;
+  const status: Status = g50 == null ? 'unknown' : up && (g200 == null || up200) ? 'good' : !up && g200 != null && !up200 ? 'bad' : 'mixed';
+  const short = status === 'good' ? 'Trending up' : status === 'bad' ? 'Trending down' : status === 'mixed' ? 'Mixed trend' : NA;
+  return {
+    id: 'trend', title: 'Which way is the trend?', short, horizon: 'short',
+    answer: g50 == null ? 'Not enough price history.' : `Price is ${pct(g50)} vs its 50-day average${g200 != null ? ` and ${pct(g200)} vs its 200-day` : ''}.`,
+    status, quality: s200 ? 'solid' : s50 ? 'thin' : 'none',
+    tiles: [{ label: L(c, 'vs 50-day average', 'vs SMA50'), value: fmtPct(g50) }, { label: L(c, 'vs 200-day average', 'vs SMA200'), value: fmtPct(g200) }],
+    bars: [p, s50, s200].every(x => x != null) ? [
+      { label: 'Price', value: p!, display: usd(p!, 2), tone: 'stock' },
+      { label: '50-day avg', value: s50!, display: usd(s50!, 2), tone: 'neutral' },
+      { label: '200-day avg', value: s200!, display: usd(s200!, 2), tone: 'neutral' },
+    ] : [], barsCaption: 'Share price',
+    forDecision: 'Trades with the trend have the wind at their back; against it, plan a tighter exit.',
+    evidence: 'Polygon daily closes · 200 sessions', lesson: 'buyTheDip',
+  };
+}
+
+function edgeView(id: string, title: string, s: { edge: EdgeResult; n: number } | null, labels: [string, string], c: QuestionContext): QuestionView {
+  const e = s?.edge;
+  const quality: DataQuality = !s || s.n < 10 ? 'none' : s.n < 30 ? 'thin' : 'solid';
+  const status: Status = !e || quality === 'none' ? 'unknown' : e.verdict === 'real' ? 'good' : e.verdict === 'weak' ? 'mixed' : 'bad';
+  const r = e?.rate != null ? e.rate * 100 : null, b = e?.baseRate != null ? e.baseRate * 100 : null;
+  return {
+    id, title, short: status === 'unknown' ? NA : EDGE_LABEL[e!.verdict], horizon: 'short',
+    answer: status === 'unknown' ? 'Too few past cases to judge.' : `${EDGE_LABEL[e!.verdict]}: up ${r!.toFixed(0)}% of the time vs ${b!.toFixed(0)}% normally, across ${s!.n} cases.`,
+    status, quality,
+    tiles: [{ label: labels[0], value: r == null ? NA : pct(r, 0, false) }, { label: labels[1], value: b == null ? NA : pct(b, 0, false) }],
+    bars: r != null && b != null ? [{ label: labels[0], value: r, display: pct(r, 0, false), tone: 'stock' }, { label: labels[1], value: b, display: pct(b, 0, false), tone: 'neutral' }] : [],
+    barsCaption: 'Share of weeks that ended higher',
+    forDecision: 'Only a pattern that passes the Edge check is worth building a trade rule around.',
+    evidence: 'Polygon daily closes · 5 years · corrected for testing several patterns', lesson: 'decisionFramework',
+    link: { label: 'Full Edge check', tab: 'quant-lab' },
+  };
+}
+
+function catalyst(c: QuestionContext): QuestionView {
+  const days = c.nextEarnings ? Math.round((Date.parse(c.nextEarnings + 'T00:00:00Z') - Date.now()) / 864e5) : null;
+  const soon = days != null && days <= 21;
+  const typ = v(c, 'typical_day'), big = v(c, 'biggest_day_1y');
+  return {
+    id: 'catalyst', title: 'Is a catalyst coming?', horizon: 'short',
+    short: days == null ? NA : soon ? `Earnings in ${days} days` : 'No earnings soon',
+    answer: days == null ? 'No upcoming earnings date on file.' : soon ? `Earnings on ${shortDate(c.nextEarnings!)}: moves around reports are often larger.` : `Next earnings on ${shortDate(c.nextEarnings!)}.`,
+    status: days == null ? 'unknown' : soon ? 'mixed' : 'good', quality: days == null ? 'none' : 'solid',
+    tiles: [{ label: 'Next earnings', value: c.nextEarnings ? shortDate(c.nextEarnings) : NA }, { label: 'Days away', value: days == null ? NA : String(days) }],
+    bars: typ != null && big != null ? [
+      { label: 'A typical day', value: (c.amount * typ) / 100, display: usd((c.amount * typ) / 100), tone: 'neutral' },
+      { label: 'Biggest day last year', value: (c.amount * big) / 100, display: usd((c.amount * big) / 100), tone: 'stock' },
+    ] : [], barsCaption: `Size of a move, on ${usd(c.amount)} invested`,
+    forDecision: 'Holding through a report means accepting a bigger, less predictable move.',
+    evidence: 'Earnings calendar · Polygon daily closes', lesson: 'earningsAnalysis',
+  };
+}
+
+function lossIfWrong(c: QuestionContext): QuestionView {
+  const bad = v(c, 'bad_two_weeks'), worst = v(c, 'worst_two_weeks');
+  const limitLoss = -(c.amount * c.limit) / 100;
+  if (bad == null) return { id: 'loss', title: 'How much could I lose if I\'m wrong?', short: NA, answer: 'Not enough price history.', status: 'unknown', quality: 'none', horizon: 'short',
+    tiles: [{ label: `A bad 2 weeks, ${on(c)}`, value: NA }, { label: `Your limit, ${on(c)}`, value: usd(limitLoss) }], bars: [], forDecision: 'Decide your exit before you enter.', evidence: 'Polygon daily closes · 5 years', lesson: 'riskBasics' };
+  const s = swingsVerdict(bad / 100, c.limit);
+  const badLoss = (c.amount * bad) / 100;
+  const bars: ChartBar[] = [{ label: 'Your limit', value: limitLoss, display: usd(limitLoss), tone: 'limit' }, { label: 'A bad 2 weeks', value: badLoss, display: usd(badLoss), tone: 'neutral' }];
+  if (worst != null) bars.push({ label: 'Worst 2 weeks', value: (c.amount * worst) / 100, display: usd((c.amount * worst) / 100), tone: 'stock' });
+  return {
+    id: 'loss', title: 'How much could I lose if I\'m wrong?', horizon: 'short',
+    short: s.verdict === 'yes' ? 'Within your limit' : s.verdict === 'smaller' ? 'Only at a smaller size' : 'Beyond your limit',
+    answer: `In a bad two weeks it fell ${pct(bad)}: ${usd(badLoss)} on ${usd(c.amount)}.`,
+    status: s.verdict === 'yes' ? 'good' : s.verdict === 'smaller' ? 'mixed' : 'bad', quality: 'solid',
+    tiles: [{ label: `A bad 2 weeks, ${on(c)}`, value: usd(badLoss) }, { label: `Your limit, ${on(c)}`, value: usd(limitLoss) }],
+    bars, barsCaption: `On ${usd(c.amount)} invested`,
+    forDecision: 'Set the exit where a normal bad stretch won\'t trigger it.', evidence: 'Polygon daily closes · 5 years', lesson: 'riskBasics', explainer: 'volatility',
+  };
+}
+
+// ---------- Keep holding ----------
+function reasonChanged(c: QuestionContext): QuestionView {
+  const bull = c.thesis?.bull_case;
+  const g = v(c, 'revenue_growth');
+  return {
+    id: 'reason', title: 'Has my reason for buying changed?', horizon: 'long',
+    short: bull ? 'Compare with today' : 'No reason saved', answer: bull ? `You wrote: "${bull}"` : 'You didn\'t save a reason when you bought. Save one with this review.',
+    status: 'unknown', quality: bull ? 'thin' : 'none',
+    tiles: [{ label: L(c, 'Sales growth now', 'Revenue growth'), value: fmtPct(g) }, { label: L(c, 'Profit per $1 of sales', 'Net margin'), value: fmtPct(v(c, 'net_margin')) }],
+    bars: stockVsMedian(c, 'revenue_growth', g, 'pct'), barsCaption: L(c, 'Sales growth', 'Revenue growth'),
+    forDecision: 'If the reason you bought no longer holds, the price you paid doesn\'t matter.',
+    evidence: peerEvidence(c, c.factors.growth), lesson: 'decisionFramework',
+  };
+}
+
+function sinceBars(c: QuestionContext) { const s = c.holding?.since ?? c.thesis?.created_at?.slice(0, 10); return s ? c.bars.filter(b => b.date >= s.slice(0, 10)) : []; }
+
+function sellCondition(c: QuestionContext): QuestionView {
+  const cond = c.thesis?.sell_condition;
+  const since = sinceBars(c);
+  const entry = c.thesis?.price_at_decision ?? c.holding?.costPerShare ?? since[0]?.close ?? null;
+  const p = c.price ?? c.bars.at(-1)?.close ?? null;
+  const chg = entry && p ? (p / entry - 1) * 100 : null;
+  let worst: number | null = null;
+  if (since.length > 1) { let peak = since[0].close; worst = 0; for (const b of since) { peak = Math.max(peak, b.close); worst = Math.min(worst, (b.close / peak - 1) * 100); } }
+  return {
+    id: 'sell', title: 'Has my sell condition been hit?', horizon: 'short',
+    short: cond ? 'Check your condition' : 'No condition saved', answer: cond ? `You said you'd sell if: "${cond}"` : 'You didn\'t set a sell condition. Add one with this review.',
+    status: 'unknown', quality: cond ? 'thin' : 'none',
+    tiles: [{ label: 'Since you decided', value: fmtPct(chg) }, { label: 'Worst drop since', value: fmtPct(worst) }],
+    bars: entry && p ? [{ label: 'Your entry', value: entry, display: usd(entry, 2), tone: 'neutral' }, { label: 'Now', value: p, display: usd(p, 2), tone: 'stock' }] : [],
+    barsCaption: 'Share price', forDecision: 'A sell condition only works if you check it honestly.', evidence: 'Your saved thesis · Polygon daily closes', lesson: 'riskConstraints',
+  };
+}
+
+function tooBig(c: QuestionContext): QuestionView {
+  const w = c.heldWeight != null ? c.heldWeight * 100 : null;
+  const lim = DEFAULT_LIMITS.single * 100;
+  return {
+    id: 'size', title: 'Has it grown too big in my portfolio?', horizon: 'long',
+    short: w == null ? NA : w > lim ? 'Above the default limit' : 'Within the default limit',
+    answer: w == null ? 'Add share counts to your holdings to measure this.' : `It is ${pct(w, 1, false)} of your sized holdings.`,
+    status: w == null ? 'unknown' : w > lim ? 'bad' : 'good', quality: w == null ? 'none' : 'solid',
+    tiles: [{ label: 'Your weight', value: w == null ? NA : pct(w, 1, false) }, { label: 'Limit (default)', value: pct(lim, 0, false) }],
+    bars: w == null ? [] : [{ label: 'Your weight', value: w, display: pct(w, 1, false), tone: 'stock' }, { label: 'Limit (default)', value: lim, display: pct(lim, 0, false), tone: 'limit' }],
+    barsCaption: 'Share of your portfolio', forDecision: 'Trimming a winner back to its limit keeps one stock from deciding your year.',
+    evidence: 'Your holdings · latest closes', lesson: 'optimization',
+  };
+}
+
+function whatChanged(c: QuestionContext): QuestionView {
+  const since = sinceBars(c);
+  const rSince = since.length > 1 ? (since.at(-1)!.close / since[0].close - 1) * 100 : null;
+  const r3 = v(c, 'return_3m');
+  const m1 = c.bars.length > 22 ? (c.bars.at(-1)!.close / c.bars.at(-22)!.close - 1) * 100 : null;
+  const sinceLabel = since[0] ? `Since ${shortDate(since[0].date)}` : 'Since you decided';
+  const bars: ChartBar[] = ([[sinceLabel, rSince], ['Last 3 months', r3], ['Last month', m1]] as [string, number | null][])
+    .filter(([, x]) => x != null).map(([label, x]) => ({ label, value: x!, display: pct(x!), tone: label === sinceLabel ? 'stock' : 'neutral' }));
+  return {
+    id: 'changed', title: 'What changed since I decided?', horizon: 'short',
+    short: rSince == null ? NA : `${pct(rSince)} since then`, answer: rSince == null ? 'No decision date on file.' : `The price moved ${pct(rSince)} since you decided${c.nextEarnings ? `; next earnings ${shortDate(c.nextEarnings)}` : ''}.`,
+    status: 'unknown', quality: rSince == null ? 'none' : 'solid',
+    tiles: [{ label: sinceLabel, value: fmtPct(rSince) }, { label: 'Next earnings', value: c.nextEarnings ? shortDate(c.nextEarnings) : NA }],
+    bars, barsCaption: 'Price change', forDecision: 'Check whether the news changed the story or only the price.', evidence: 'Polygon daily closes · earnings calendar', lesson: 'earningsAnalysis',
+  };
+}
+
+export function buildQuestions(goal: Goal, c: QuestionContext): QuestionView[] {
+  switch (goal) {
+    case 'trade':
+      return [trend(c),
+        edgeView('habit', 'Does it have a repeatable habit?', c.habit, ['Up a week after a 2% drop', 'Up in a normal week'], c),
+        catalyst(c), lossIfWrong(c),
+        edgeView('setup', 'Is this setup better than a normal day?', c.setup, ['Up a week later, similar days', 'Up a week later, any day'], c)];
+    case 'hold':
+      return [reasonChanged(c), sellCondition(c), tooBig(c), whatChanged(c)];
+    case 'learn':
+    case 'own':
+    default:
+      return [strongBusiness(c), fairPrice(c), growing(c), swingsQuestion(c), fits(c)];
+  }
+}
+
+/** Long-term answers lean one way while the trend leans the other. */
+export function evidenceDisagrees(qs: QuestionView[], trendStatus: Status | null): string | null {
+  const long = qs.filter(q => q.horizon === 'long' && q.status !== 'unknown' && q.id !== 'fit');
+  if (!trendStatus || trendStatus === 'unknown' || trendStatus === 'mixed' || long.length < 2) return null;
+  const goods = long.filter(q => q.status === 'good').length, bads = long.filter(q => q.status === 'bad').length;
+  if (goods > bads && trendStatus === 'bad') return 'The business looks solid, but the price trend is down. Long-term and short-term evidence disagree.';
+  if (bads > goods && trendStatus === 'good') return 'The price trend is up, but the business evidence is weak. Momentum and fundamentals disagree.';
+  return null;
+}

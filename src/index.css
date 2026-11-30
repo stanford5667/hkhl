@@ -12,6 +12,9 @@
     
     /* Success & Growth - Forest Green */
     --success: 142 76% 36%;
+    /* Primary action on decision views: #2563EB (white text passes 4.5:1) */
+    --cta: 221 83% 53%;
+    --cta-foreground: 0 0% 100%;
     --success-foreground: 0 0% 100%;
     --success-light: 142 76% 96%;
     
