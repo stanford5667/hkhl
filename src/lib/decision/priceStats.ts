@@ -1,5 +1,5 @@
 // Pure price-history statistics from verified daily closes. Values are fractions (0.05 = 5%).
-export interface PriceBar { date: string; close: number; volume?: number | null }
+export interface PriceBar { date: string; open?: number; high?: number; low?: number; close: number; volume?: number | null }
 
 export function lastSessions<T>(bars: T[], n: number): T[] { return bars.slice(Math.max(0, bars.length - n)); }
 

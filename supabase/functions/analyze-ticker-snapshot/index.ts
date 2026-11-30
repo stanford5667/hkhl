@@ -128,7 +128,7 @@ serve(async (req) => {
         currentPrice,
         dailyVolatility,
         autoStudies,
-        priceBars: bars.map(bar => ({ date: bar.date, close: bar.close, volume: bar.volume ?? null })),
+        priceBars: bars.map(bar => ({ date: bar.date, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume ?? null })),
         meta: {
           studiesRun: AUTO_STUDIES.length,
           studiesSucceeded: successCount,
