@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { historyDateRange, filterHistoryRange, HISTORY_PERIODS, type HistoryPeriod } from '../_shared/historyPeriod.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -41,7 +42,7 @@ serve(async (req) => {
   const startTime = Date.now();
   
   try {
-    const { ticker, lookbackDays } = await req.json();
+    const { ticker, lookbackDays, period } = await req.json();
     
     if (!ticker) {
       return new Response(
@@ -50,22 +51,28 @@ serve(async (req) => {
       );
     }
 
-    // Default to max available data, otherwise limit to requested lookback
-    const requestedLookback = lookbackDays ? Math.min(Math.max(lookbackDays, 30), 1095) : null;
+    const selectedPeriod: HistoryPeriod = HISTORY_PERIODS.find(option => option.value === period)?.value ?? 'MAX';
+    const range = historyDateRange(selectedPeriod);
+    // Preserve legacy callers, interpreting their lookback as calendar days.
+    if (!period && typeof lookbackDays === 'number' && Number.isFinite(lookbackDays) && lookbackDays > 0) {
+      const start = new Date();
+      start.setUTCDate(start.getUTCDate() - lookbackDays);
+      range.startDate = start.toISOString().slice(0, 10);
+    }
 
-    console.log(`[analyze-ticker-snapshot] Starting snapshot for ${ticker}${requestedLookback ? ` (${requestedLookback} days)` : ' (all data)'}`);
+    console.log(`[analyze-ticker-snapshot] Starting snapshot for ${ticker} (${range.startDate} to ${range.endDate})`);
 
-    // Fetch historical data from Polygon
-    const allBars = await fetchPolygonBars(ticker);
+    const allBars = await fetchPolygonBars(ticker.toUpperCase(), range.startDate, range.endDate);
+    const bars = filterHistoryRange(allBars || [], range.startDate, range.endDate);
     
     // Gracefully handle stocks with limited history - require only 15 bars minimum
-    if (!allBars || allBars.length < 15) {
+    if (bars.length < 15) {
       // Return success with empty studies rather than error - UI will handle gracefully
       return new Response(
         JSON.stringify({
           success: true,
           ticker,
-          currentPrice: allBars?.[allBars.length - 1]?.close || 0,
+          currentPrice: bars[bars.length - 1]?.close || 0,
           dailyVolatility: 0,
           autoStudies: {},
           meta: {
@@ -74,17 +81,16 @@ serve(async (req) => {
             executionTimeMs: Date.now() - startTime,
             tier: 'AUTO',
             limitedData: true,
-            barsAvailable: allBars?.length || 0
+            barsAvailable: bars.length,
+            startDate: bars[0]?.date ?? null,
+            endDate: bars[bars.length - 1]?.date ?? null,
+            requestedStartDate: range.startDate,
+            requestedEndDate: range.endDate
           }
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
-
-    // Apply lookback filter if specified
-    const bars = requestedLookback && allBars.length > requestedLookback 
-      ? allBars.slice(-requestedLookback) 
-      : allBars;
 
     // Run all Tier 1 studies synchronously (they are CPU-bound, not async)
     const studyResults = AUTO_STUDIES.map(studyId => {
@@ -122,11 +128,17 @@ serve(async (req) => {
         currentPrice,
         dailyVolatility,
         autoStudies,
+        priceBars: bars.map(bar => ({ date: bar.date, close: bar.close })),
         meta: {
           studiesRun: AUTO_STUDIES.length,
           studiesSucceeded: successCount,
           executionTimeMs: executionTime,
-          tier: 'AUTO'
+          tier: 'AUTO',
+          barsAvailable: bars.length,
+          startDate: bars[0]?.date ?? null,
+          endDate: bars[bars.length - 1]?.date ?? null,
+          requestedStartDate: range.startDate,
+          requestedEndDate: range.endDate
         }
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -142,15 +154,32 @@ serve(async (req) => {
   }
 });
 
-async function fetchPolygonBars(ticker: string): Promise<PriceBar[] | null> {
+async function fetchPolygonBars(ticker: string, startDate: string, endDate: string): Promise<PriceBar[] | null> {
+  // Read the local cache first and paginate beyond the database's 1,000-row cap.
+  const db = createClient(Deno.env.get('SUPABASE_URL') || '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '');
+  const cached: PriceBar[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await db.from('market_daily_bars')
+      .select('bar_date, open, high, low, close, volume')
+      .eq('ticker', ticker).gte('bar_date', startDate).lte('bar_date', endDate)
+      .order('bar_date', { ascending: true }).range(offset, offset + 999);
+    if (error) break;
+    for (const bar of data || []) {
+      if (bar.open > 0 && bar.close > 0) cached.push({ ...bar, date: bar.bar_date });
+    }
+    if (!data || data.length < 1000) break;
+  }
+  const firstDate = cached[0]?.date;
+  const lastDate = cached[cached.length - 1]?.date;
+  const nearStart = firstDate && Date.parse(firstDate) - Date.parse(startDate) <= 7 * 86400000;
+  const nearEnd = lastDate && Date.parse(endDate) - Date.parse(lastDate) <= 7 * 86400000;
+  if (nearStart && nearEnd) return cached;
+
   const apiKey = Deno.env.get('VITE_POLYGON_API_KEY');
   if (!apiKey) {
     console.error('POLYGON_API_KEY not configured');
-    return null;
+    return cached.length ? cached : null;
   }
-
-  const endDate = new Date().toISOString().split('T')[0];
-  const startDate = new Date(Date.now() - 3 * 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
   try {
     const url = `https://api.polygon.io/v2/aggs/ticker/${ticker}/range/1/day/${startDate}/${endDate}?adjusted=true&sort=asc&limit=50000&apiKey=${apiKey}`;
@@ -158,11 +187,11 @@ async function fetchPolygonBars(ticker: string): Promise<PriceBar[] | null> {
     
     if (!response.ok) {
       console.error(`Polygon API error: ${response.status}`);
-      return null;
+      return cached.length ? cached : null;
     }
     
     const data = await response.json();
-    if (!data.results || data.results.length === 0) return null;
+    if (!data.results || data.results.length === 0) return cached.length ? cached : null;
     
     return data.results.map((r: any) => ({
       date: new Date(r.t).toISOString().split('T')[0],
@@ -174,7 +203,7 @@ async function fetchPolygonBars(ticker: string): Promise<PriceBar[] | null> {
     }));
   } catch (error) {
     console.error('Error fetching Polygon data:', error);
-    return null;
+    return cached.length ? cached : null;
   }
 }
 

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { HistoryPeriod } from '../../supabase/functions/_shared/historyPeriod';
 
 export interface StreakAnalysis {
   streak: number;
@@ -102,6 +103,7 @@ export interface TickerSnapshotData {
   currentPrice: number;
   dailyVolatility: number;
   streaks: StreaksData;
+  priceBars: { date: string; close: number }[];
   consecutive: ConsecutiveDaysData;
   closeVsPrior: CloseVsPriorData;
   volatility: VolatilityData;
@@ -131,17 +133,20 @@ export interface TickerSnapshotData {
     studiesSucceeded: number;
     executionTimeMs: number;
     tier: string;
+    startDate?: string | null;
+    endDate?: string | null;
+    barsAvailable?: number;
   };
 }
 
-export function useTickerSnapshot(ticker: string | undefined, lookbackDays?: number) {
+export function useTickerSnapshot(ticker: string | undefined, lookbackDays?: number | HistoryPeriod) {
   return useQuery<TickerSnapshotData | null>({
     queryKey: ['ticker-snapshot', ticker, lookbackDays],
     queryFn: async () => {
       if (!ticker) return null;
       
       const { data, error } = await supabase.functions.invoke('analyze-ticker-snapshot', {
-        body: { ticker, lookbackDays }
+        body: typeof lookbackDays === 'string' ? { ticker, period: lookbackDays } : { ticker, lookbackDays }
       });
       
       if (error) {
@@ -160,6 +165,7 @@ export function useTickerSnapshot(ticker: string | undefined, lookbackDays?: num
         ticker: data.ticker,
         currentPrice: data.currentPrice,
         dailyVolatility: data.dailyVolatility,
+        priceBars: data.priceBars || [],
         streaks: data.autoStudies?.up_down_streaks || { currentStreak: 0, analysis: [] },
         consecutive: data.autoStudies?.consecutive_days || { currentConsecutive: 0, analysis: [] },
         closeVsPrior: data.autoStudies?.daily_close_gt_prior || { winRate: 50, avgDailyReturn: 0, totalDays: 0 },

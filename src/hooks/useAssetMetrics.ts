@@ -3,6 +3,8 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { historyDateRange, type HistoryPeriod } from '../../supabase/functions/_shared/historyPeriod';
+import { useTickerSnapshot } from './useTickerSnapshot';
 
 export interface AssetMetrics {
   totalReturn: number;
@@ -21,40 +23,24 @@ export interface AssetMetrics {
   avgMonthlyReturn: number;
 }
 
-type Period = '1Y' | '3Y' | '5Y' | 'MAX';
+type Period = HistoryPeriod;
 
 export function useAssetMetrics(ticker: string | undefined, period: Period = '3Y') {
+  const snapshot = useTickerSnapshot(ticker, period);
   return useQuery<AssetMetrics | null>({
-    queryKey: ['asset-metrics', ticker, period],
+    queryKey: ['asset-metrics', ticker, period, snapshot.data?.meta.endDate],
     queryFn: async () => {
       if (!ticker) return null;
 
       // Get date range based on period
-      const endDate = new Date();
-      const startDate = new Date();
-      switch (period) {
-        case '1Y': startDate.setFullYear(endDate.getFullYear() - 1); break;
-        case '3Y': startDate.setFullYear(endDate.getFullYear() - 3); break;
-        case '5Y': startDate.setFullYear(endDate.getFullYear() - 5); break;
-        case 'MAX': startDate.setFullYear(endDate.getFullYear() - 20); break;
-      }
+      const { startDate, endDate } = historyDateRange(period);
 
-      // Fetch from market_daily_bars
-      const { data: bars, error } = await supabase
-        .from('market_daily_bars')
-        .select('bar_date, close, daily_return')
-        .eq('ticker', ticker)
-        .gte('bar_date', startDate.toISOString().split('T')[0])
-        .lte('bar_date', endDate.toISOString().split('T')[0])
-        .order('bar_date', { ascending: true });
-
-      if (error) throw error;
+      // Use exactly the same verified price history as the trading-day statistics.
+      const bars = snapshot.data?.priceBars || [];
 
       if (!bars || bars.length < 20) return null;
 
-      const returns = bars
-        .filter(b => b.daily_return !== null)
-        .map(b => b.daily_return as number);
+      const returns = bars.slice(1).map((bar, index) => bar.close / bars[index].close - 1);
 
       if (returns.length < 20) return null;
 
@@ -78,17 +64,20 @@ export function useAssetMetrics(ticker: string | undefined, period: Period = '3Y
       const endValue = portfolioValues[portfolioValues.length - 1];
       const totalReturn = ((endValue - startValue) / startValue) * 100;
       
-      const years = returns.length / 252;
+      const years = (Date.parse(bars[bars.length - 1].date) - Date.parse(bars[0].date)) / (365.25 * 86400000);
       const cagr = years > 0 ? (Math.pow(endValue / startValue, 1 / years) - 1) * 100 : 0;
       
       // Fetch benchmark (SPY) for beta/alpha
-      const { data: spyBars } = await supabase
-        .from('market_daily_bars')
-        .select('bar_date, daily_return')
-        .eq('ticker', 'SPY')
-        .gte('bar_date', startDate.toISOString().split('T')[0])
-        .lte('bar_date', endDate.toISOString().split('T')[0])
-        .order('bar_date', { ascending: true });
+      const spyBars: { bar_date: string; daily_return: number | null }[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase.from('market_daily_bars')
+          .select('bar_date, daily_return').eq('ticker', 'SPY')
+          .gte('bar_date', startDate).lte('bar_date', endDate)
+          .order('bar_date', { ascending: true }).range(offset, offset + 999);
+        if (error) break;
+        spyBars.push(...(data || []));
+        if (!data || data.length < 1000) break;
+      }
 
       let beta = 1;
       let alpha = 0;
@@ -153,6 +142,6 @@ export function useAssetMetrics(ticker: string | undefined, period: Period = '3Y
       };
     },
     staleTime: 10 * 60 * 1000, // 10 minutes
-    enabled: !!ticker,
+    enabled: !!ticker && snapshot.isSuccess,
   });
 }

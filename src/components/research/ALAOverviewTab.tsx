@@ -34,14 +34,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
-
-const LOOKBACK_OPTIONS = [
-  { value: '90', label: '90 Days' },
-  { value: '180', label: '180 Days' },
-  { value: '365', label: '1 Year' },
-  { value: '730', label: '2 Years' },
-  { value: 'all', label: 'All Data' },
-];
+import { HISTORY_PERIODS, type HistoryPeriod } from '../../../supabase/functions/_shared/historyPeriod';
 
 interface ALAOverviewTabProps {
   ticker: string;
@@ -84,11 +77,11 @@ export function ALAOverviewTab({
 }: ALAOverviewTabProps) {
   const isMobile = useIsMobile();
   const navigate = useNavigate();
-  const [lookbackDays, setLookbackDays] = useState<number | undefined>(undefined);
+  const [period, setPeriod] = useState<HistoryPeriod>('3Y');
   const [chartTimeframe, setChartTimeframe] = useState<ChartTimeframe>('3M');
 
   // Fetch real data from edge functions
-  const { data: snapshot, isLoading: snapshotLoading, isFetching: snapshotFetching } = useTickerSnapshot(ticker, lookbackDays);
+  const { data: snapshot, isLoading: snapshotLoading, isFetching: snapshotFetching } = useTickerSnapshot(ticker, period);
   const comprehensiveFundamentals = useComprehensiveFundamentals(ticker);
   const { data: analystData, isLoading: analystLoading } = useTickerAnalystData(ticker);
   const { data: segmentsData, isLoading: segmentsLoading } = useProductSegments(ticker);
@@ -184,7 +177,7 @@ export function ALAOverviewTab({
 
   // Derive basic stats from snapshot
   const basicStats: BasicStatsData | null = useMemo(() => {
-    if (!snapshot?.extremeDays) return null;
+    if (!snapshot?.extremeDays?.totalDays) return null;
     
     const extremes = snapshot.extremeDays;
     
@@ -437,26 +430,26 @@ export function ALAOverviewTab({
           />
 
           {/* Trading Days Stats */}
-          {basicStats && (
+          {(basicStats || snapshotLoading) && (
             <Card className="bg-card border-border">
               <CardContent className="p-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1">
                     <Activity className="h-3 w-3 text-primary" />
                     <span className="text-xs font-medium">
-                      Past {basicStats.totalDays} Trading Days
+                      {basicStats ? `${basicStats.totalDays} Trading Days` : 'Loading statistics…'}
                     </span>
                     {snapshotFetching && <RefreshCw className="h-2.5 w-2.5 animate-spin ml-1 text-muted-foreground" />}
                   </div>
                   <Select 
-                    value={lookbackDays?.toString() || 'all'} 
-                    onValueChange={(val) => setLookbackDays(val === 'all' ? undefined : parseInt(val))}
+                    value={period}
+                    onValueChange={(val) => setPeriod(val as HistoryPeriod)}
                   >
                     <SelectTrigger className="h-6 w-[80px] text-[10px] bg-secondary/50 border-border px-2">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="bg-card border-border z-50">
-                      {LOOKBACK_OPTIONS.map(opt => (
+                      {HISTORY_PERIODS.map(opt => (
                         <SelectItem key={opt.value} value={opt.value} className="text-[10px]">
                           {opt.label}
                         </SelectItem>
@@ -465,7 +458,8 @@ export function ALAOverviewTab({
                   </Select>
                 </div>
                 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {snapshot?.meta.startDate && snapshot.meta.endDate && <p className="text-[10px] text-muted-foreground">{snapshot.meta.startDate} → {snapshot.meta.endDate}</p>}
+                {basicStats ? <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   <div className="p-2 bg-secondary/30 rounded text-center">
                     <span className="text-[9px] text-muted-foreground uppercase block">Up</span>
                     <p className="text-sm font-bold text-success">{basicStats.upDays}</p>
@@ -478,9 +472,9 @@ export function ALAOverviewTab({
                     <span className="text-[9px] text-muted-foreground uppercase block">Avg Move</span>
                     <p className="text-sm font-bold">{basicStats.avgDailyMovePercent.toFixed(2)}%</p>
                   </div>
-                </div>
-                
-                <PerformanceMetricsSection ticker={ticker} compact />
+                </div> : <Skeleton className="h-12 w-full" />}
+
+                <PerformanceMetricsSection ticker={ticker} compact period={period} onPeriodChange={setPeriod} />
               </CardContent>
             </Card>
           )}
@@ -635,31 +629,32 @@ export function ALAOverviewTab({
           <EarningsIntelCard data={comprehensiveFundamentals} isLoading={comprehensiveFundamentals.isLoading} />
           <RevenueSegmentsCard segments={segmentsData?.segments} isLoading={segmentsLoading} useMockData={segmentsData?.useMockData} ticker={ticker} />
           
-          {basicStats && (
+          {(basicStats || snapshotLoading) && (
             <Card className="bg-card border-border">
               <CardContent className="p-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1">
                     <Activity className="h-3 w-3 text-primary" />
-                    <span className="text-xs font-medium">Past {basicStats.totalDays} Trading Days</span>
+                    <span className="text-xs font-medium">{basicStats ? `${basicStats.totalDays} Trading Days` : 'Loading statistics…'}</span>
                     {snapshotFetching && <RefreshCw className="h-2.5 w-2.5 animate-spin ml-1 text-muted-foreground" />}
                   </div>
                   <Select 
-                    value={lookbackDays?.toString() || 'all'} 
-                    onValueChange={(val) => setLookbackDays(val === 'all' ? undefined : parseInt(val))}
+                    value={period}
+                    onValueChange={(val) => setPeriod(val as HistoryPeriod)}
                   >
                     <SelectTrigger className="h-6 w-[80px] text-[10px] bg-secondary/50 border-border px-2">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="bg-card border-border z-50">
-                      {LOOKBACK_OPTIONS.map(opt => (
+                      {HISTORY_PERIODS.map(opt => (
                         <SelectItem key={opt.value} value={opt.value} className="text-[10px]">{opt.label}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
                 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {snapshot?.meta.startDate && snapshot.meta.endDate && <p className="text-[10px] text-muted-foreground">{snapshot.meta.startDate} → {snapshot.meta.endDate}</p>}
+                {basicStats ? <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   <div className="p-2 bg-secondary/30 rounded text-center">
                     <span className="text-[9px] text-muted-foreground uppercase block">Up</span>
                     <p className="text-sm font-bold text-success">{basicStats.upDays}</p>
@@ -672,9 +667,9 @@ export function ALAOverviewTab({
                     <span className="text-[9px] text-muted-foreground uppercase block">Avg Move</span>
                     <p className="text-sm font-bold">{basicStats.avgDailyMovePercent.toFixed(2)}%</p>
                   </div>
-                </div>
-                
-                <PerformanceMetricsSection ticker={ticker} compact />
+                </div> : <Skeleton className="h-12 w-full" />}
+
+                <PerformanceMetricsSection ticker={ticker} compact period={period} onPeriodChange={setPeriod} />
               </CardContent>
             </Card>
           )}

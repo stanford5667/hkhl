@@ -18,20 +18,16 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAssetMetrics, AssetMetrics } from '@/hooks/useAssetMetrics';
+import { HISTORY_PERIODS, type HistoryPeriod } from '../../../supabase/functions/_shared/historyPeriod';
 
 interface PerformanceMetricsSectionProps {
   ticker: string;
   compact?: boolean;
+  period?: HistoryPeriod;
+  onPeriodChange?: (period: HistoryPeriod) => void;
 }
 
-type Period = '1Y' | '3Y' | '5Y' | 'MAX';
-
-const PERIOD_OPTIONS = [
-  { value: '1Y', label: '1 Year' },
-  { value: '3Y', label: '3 Years' },
-  { value: '5Y', label: '5 Years' },
-  { value: 'MAX', label: 'Max' },
-];
+const PERIOD_OPTIONS = HISTORY_PERIODS;
 
 interface MetricItemProps {
   label: string;
@@ -59,8 +55,10 @@ function MetricItem({ label, value, trend }: MetricItemProps) {
   );
 }
 
-export function PerformanceMetricsSection({ ticker, compact = false }: PerformanceMetricsSectionProps) {
-  const [period, setPeriod] = useState<Period>('3Y');
+export function PerformanceMetricsSection({ ticker, compact = false, period: controlledPeriod, onPeriodChange }: PerformanceMetricsSectionProps) {
+  const [localPeriod, setLocalPeriod] = useState<HistoryPeriod>('3Y');
+  const period = controlledPeriod ?? localPeriod;
+  const setPeriod = onPeriodChange ?? setLocalPeriod;
   const { data: metrics, isLoading, isFetching } = useAssetMetrics(ticker, period);
 
   if (isLoading) {
@@ -87,7 +85,7 @@ export function PerformanceMetricsSection({ ticker, compact = false }: Performan
     );
   }
 
-  if (!metrics) return null;
+  if (!metrics) return <p className="text-[10px] text-muted-foreground">Performance unavailable for this range.</p>;
 
   const formatPercent = (val: number, includeSign = true) => {
     const sign = includeSign && val >= 0 ? '+' : '';
@@ -106,7 +104,7 @@ export function PerformanceMetricsSection({ ticker, compact = false }: Performan
             <span className="text-[8px] font-medium text-muted-foreground">Performance</span>
             {isFetching && <RefreshCw className="h-2 w-2 animate-spin text-muted-foreground" />}
           </div>
-          <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
+          <Select value={period} onValueChange={(v) => setPeriod(v as HistoryPeriod)}>
             <SelectTrigger className="h-4 w-[50px] text-[6px] bg-secondary/50 border-border px-1">
               <SelectValue />
             </SelectTrigger>
@@ -141,7 +139,7 @@ export function PerformanceMetricsSection({ ticker, compact = false }: Performan
             <span className="text-[10px] font-medium">Performance</span>
             {isFetching && <RefreshCw className="h-2 w-2 animate-spin text-muted-foreground" />}
           </div>
-          <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
+          <Select value={period} onValueChange={(v) => setPeriod(v as HistoryPeriod)}>
             <SelectTrigger className="h-4 w-[60px] text-[7px] bg-secondary/50 border-border px-1">
               <SelectValue />
             </SelectTrigger>
