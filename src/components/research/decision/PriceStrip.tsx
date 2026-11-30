@@ -33,7 +33,12 @@ function aggregate(bars: PriceBar[], interval: Interval): Candle[] {
   return out;
 }
 
-function css(v: string) { return `hsl(${getComputedStyle(document.documentElement).getPropertyValue(v).trim()})`; }
+/** Resolves a theme token to rgb(), which the chart library can parse (it rejects space-separated hsl). */
+function css(v: string) {
+  const el = document.createElement('span'); el.style.color = `hsl(${getComputedStyle(document.documentElement).getPropertyValue(v).trim()})`;
+  document.body.appendChild(el); const c = getComputedStyle(el).color; el.remove();
+  const m = c.match(/[\d.]+/g); return m && m.length >= 3 ? `rgba(${m[0]},${m[1]},${m[2]},${m[3] ?? 1})` : '#888888';
+}
 
 /** Candlestick chart (scroll to zoom, drag to pan) using the same verified bars as the decision evidence. */
 export function PriceStrip({ bars, goal, since, metrics, dayLow, dayHigh }: {
