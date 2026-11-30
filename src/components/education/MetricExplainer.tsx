@@ -19,7 +19,7 @@ export function MetricExplainer({ id, context, band, level }: Props) {
         {open ? 'Hide explanation' : 'What does this mean?'}
         <ChevronDown className={cn('h-3 w-3 transition-transform', open && 'rotate-180')} />
       </button>
-      {level === 'intermediate' && !open && context && <p className="mt-1 text-[11px] text-muted-foreground">{context}</p>}
+      {!open && context && <p className="mt-1 text-xs text-foreground">{context}</p>}
       {open && <div className="mt-2 rounded-md border border-border bg-secondary/30 p-3"><ExplainerBody id={id} context={context} band={band} /></div>}
     </div>
   );

@@ -205,6 +205,7 @@ export function useWatchlist(itemType?: WatchlistItemType) {
     addToWatchlist: addToWatchlist.mutate,
     removeFromWatchlist: removeFromWatchlist.mutate,
     toggleWatchlist: toggleWatchlist.mutate,
+    toggleWatchlistAsync: toggleWatchlist.mutateAsync,
     isInWatchlist,
     getWatchlistItem,
     isAdding: addToWatchlist.isPending,

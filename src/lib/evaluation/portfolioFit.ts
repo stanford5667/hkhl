@@ -33,7 +33,7 @@ export function computePortfolioFit(
   const missingPrices = holdings.filter(h => !priced.includes(h) && h.ticker !== candidate.ticker).map(h => h.ticker);
   if (priced.length === 0 || (closes[candidate.ticker]?.length ?? 0) < 60) return null;
 
-  const values = priced.map(h => h.shares * closes[h.ticker].at(-1)!.close);
+  const values = priced.map(h => h.shares * closes[h.ticker][closes[h.ticker].length - 1].close);
   const totalValue = values.reduce((a, b) => a + b, 0);
   const weights = values.map(v => v / totalValue);
 

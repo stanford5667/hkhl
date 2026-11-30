@@ -12,13 +12,13 @@ export function useStockWatch(ticker: string, name?: string) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const { isInWatchlist, getWatchlistItem, toggleWatchlist } = useWatchlist('stock');
+  const { isInWatchlist, getWatchlistItem, toggleWatchlistAsync, isToggling } = useWatchlist('stock');
   const [thesisOpen, setThesisOpen] = useState(false);
   const watching = isInWatchlist('stock', ticker);
 
   const toggle = async () => {
     if (!user) { navigate('/auth', { state: { returnTo: `/stock/${ticker}` } }); return; }
-    const res = await toggleWatchlist.mutateAsync({ itemType: 'stock', itemId: ticker, itemName: name || ticker }).catch(() => null);
+    const res = await toggleWatchlistAsync({ itemType: 'stock', itemId: ticker, itemName: name || ticker }).catch(() => null);
     if (res?.action === 'added') setThesisOpen(true);
   };
 
@@ -35,5 +35,5 @@ export function useStockWatch(ticker: string, name?: string) {
   };
 
   const dialog = <ThesisDialog open={thesisOpen} onOpenChange={setThesisOpen} ticker={ticker} onSave={saveThesis} />;
-  return { watching, toggle, pending: toggleWatchlist.isPending, dialog };
+  return { watching, toggle, pending: isToggling, dialog };
 }

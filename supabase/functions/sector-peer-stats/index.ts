@@ -1,7 +1,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
-import { annualizedVolatility, dailyReturns, maxDrawdownFromReturns, periodReturn } from '../_shared/evaluationMath.ts';
+import { alignedReturns, annualizedVolatility, betaOf, dailyReturns, maxDrawdownFromReturns, periodReturn } from '../_shared/evaluationMath.ts';
 import { fetchDailyCloses, mapLimit } from '../_shared/polygonBars.ts';
 import { annualEpsHistory, secYearPair, tickerCikMap, type SecYearPair } from '../_shared/secFundamentals.ts';
 
@@ -68,6 +68,10 @@ Deno.serve(async (req) => {
   const lastClose = (await fetchDailyCloses(ticker, new Date(Date.now() - 10 * 864e5).toISOString().slice(0, 10), to, apiKey)).at(-1)?.close ?? null;
   const latest = history[0] as { eps: number } | undefined;
   const currentPe = lastClose && latest?.eps ? lastClose / latest.eps : null;
+  // Beta vs SPY over the past year, from the same verified daily closes.
+  const [candBars, spyBars] = await Promise.all([fetchDailyCloses(ticker, from, to, apiKey), fetchDailyCloses('SPY', from, to, apiKey)]);
+  const aligned = alignedReturns({ c: candBars, m: spyBars });
+  (own as Record<string, number | null>).beta_1y = betaOf(aligned.c ?? [], aligned.m ?? []);
   if (UNUSABLE.has(sector)) {
     return json({ available: false, sector: sector || null, reason: 'This stock has no sector classification in our universe, so peer comparison is unavailable.', own, peHistory: history, currentPe });
   }

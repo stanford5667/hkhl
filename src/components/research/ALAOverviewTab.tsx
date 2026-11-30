@@ -164,7 +164,8 @@ export function ALAOverviewTab({
     if (snapshot.bollinger?.signal === 'oversold') push('bollinger_low', 'Near Lower Band', real(snapshot.bollinger.lowerBounceRate, totalDays));
     if (snapshot.bollinger?.signal === 'overbought') push('bollinger_high', 'Near Upper Band', real(snapshot.bollinger.upperRejectionRate, totalDays));
     if (snapshot.gaps?.recentGaps?.some(g => !g.filled)) {
-      const lastUnfilled = snapshot.gaps.recentGaps.filter(g => !g.filled).at(-1);
+      const unfilled = snapshot.gaps.recentGaps.filter(g => !g.filled);
+      const lastUnfilled = unfilled[unfilled.length - 1];
       const rate = (lastUnfilled?.gapPercent ?? 0) < 0 ? snapshot.gaps.downGapFillRate : snapshot.gaps.upGapFillRate;
       push('unfilled_gap', 'Unfilled Gap', real(rate, snapshot.gaps.totalGaps));
     }

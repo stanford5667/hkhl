@@ -31,9 +31,9 @@ export function CandidateEvaluation({ ticker, sector, marketCap, fundamentals, o
   const [focus, setFocus] = useState<CoachStepId | null>(null);
 
   const role = useMemo(() => classifyRole({
-    marketCap: marketCap ?? fundamentals.marketCap, beta: fundamentals.beta, pe: fundamentals.pe,
+    marketCap: marketCap ?? fundamentals.marketCap, beta: peers.data?.own?.beta_1y ?? fundamentals.beta, pe: fundamentals.pe,
     netMargin: fundamentals.netMargin, revenueGrowth: fundamentals.revenueGrowthYoY, epsGrowth: fundamentals.epsGrowthYoY, sector: peerSector,
-  }), [marketCap, fundamentals, peerSector]);
+  }), [marketCap, fundamentals, peerSector, peers.data]);
   const factors = useMemo(() => FACTORS.map(f => scoreFactor(f, peers.data)), [peers.data]);
   const steps = useMemo(() => buildCoachSteps({ ticker, role, valuation: factors[1], fit: fit.fit, signedIn: !!user }), [ticker, role, factors, fit.fit, user]);
 
@@ -51,7 +51,7 @@ export function CandidateEvaluation({ ticker, sector, marketCap, fundamentals, o
         <p className="flex items-center gap-1.5 rounded-md bg-primary/10 px-3 py-2 text-xs text-foreground"><Sparkles className="h-3.5 w-3.5 text-primary" />New to this? The coach walks you through each step and checks your reasoning.</p>
       )}
       {coachOpen && <CoachMode ticker={ticker} steps={steps} onFocus={setFocus} onClose={() => setCoachOpen(false)} />}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
         <RolePanel role={role} level={level} highlighted={focus === 'role'} />
         <ScorecardPanel factors={factors} data={peers.data} isLoading={peers.isLoading} error={peers.error} level={level} highlighted={focus === 'scorecard'} />
         <PortfolioFitPanel ticker={ticker} sector={peers.data?.sector ?? null} signedIn={!!user} hasHoldings={fit.holdings.some(h => h.ticker !== ticker)}

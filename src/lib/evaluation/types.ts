@@ -7,7 +7,7 @@ export interface PeerStatsResponse {
   available: boolean;
   sector: string | null;
   reason?: string;
-  own: Partial<Record<PeerMetric, number | null>>;
+  own: Partial<Record<PeerMetric | 'beta_1y', number | null>>;
   peHistory: { endDate: string; eps: number; pe: number }[];
   currentPe: number | null;
   stats?: Partial<Record<PeerMetric, { peerCount: number; values: number[]; asOf: string }>>;

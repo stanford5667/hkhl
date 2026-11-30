@@ -58,7 +58,7 @@ export function ScorecardPanel({ factors, data, isLoading, error, level, highlig
                   const sentence = describeMetric(m, data?.sector ?? null, data?.peHistory, data?.currentPe);
                   return (
                     <div key={m.metric} className="space-y-1 pl-11">
-                      {level !== 'intermediate' && <p className="text-xs text-foreground">{sentence}</p>}
+                      {level === 'pro' && <p className="text-xs text-foreground">{sentence}</p>}
                       <MetricExplainer id={m.metric as GlossaryId} level={level} band={m.band} context={sentence} />
                     </div>
                   );

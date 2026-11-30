@@ -63,3 +63,14 @@ export function alignedReturns(series: Record<string, CloseBar[]>): Record<strin
   }
   return out;
 }
+
+/** Regression beta of asset returns on market returns. */
+export function betaOf(asset: number[], market: number[]): number | null {
+  const n = Math.min(asset.length, market.length);
+  if (n < 60) return null;
+  const a = asset.slice(-n), m = market.slice(-n);
+  const ma = a.reduce((s, v) => s + v, 0) / n, mm = m.reduce((s, v) => s + v, 0) / n;
+  let cov = 0, vm = 0;
+  for (let i = 0; i < n; i++) { cov += (a[i] - ma) * (m[i] - mm); vm += (m[i] - mm) ** 2; }
+  return vm > 0 ? cov / vm : null;
+}
