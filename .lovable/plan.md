@@ -29,7 +29,15 @@ Footer: Financials · News · Filings · Backtest · Trading Lab · "Educational
 ```
 
 ### Steps
-1. **Setup** (skipped for Keep holding): an amount field with $500 / $1,000 / $5,000 chips, and a drop-limit question with 10 / 20 / 30 / 50% chips. The limit is prefilled from the questionnaire, and a live line reads "On $1,000, a 20% drop means $800". The button reads "Start: question 1 →".
+1. **Setup** (skipped for Keep holding):
+   - Title: "Quick setup"
+   - Left box, "Amount": a $ field with $500 / $1,000 / $5,000 chips
+   - Right box, "Biggest drop you'd hold through": 10% / 20% / 30% / 50% chips, quietly prefilled from the questionnaire
+   - One live line, centered and larger, that updates with both choices: "$1,000 could fall to $800 and you'd hold"
+   - Footer: small grey "Shows results in dollars · change anytime" on the left, primary "Start →" on the right
+   - No intro or explanation text
+   
+   **Brevity rule for every step:** labels of 2–6 words, and at most one helper line.
 2. **Question steps**, one at a time:
    - a header, "Question n of N · {question}", with a fixed-width data-quality tag: Solid data, Thin data, Not enough data or Example
    - the answer, two tiles and a small comparison bar chart
@@ -55,15 +63,15 @@ Footer: Financials · News · Filings · Backtest · Trading Lab · "Educational
 ### Swings question
 The question compares the stock with the user's own limit: ratio = worst drop ÷ limit. The worst drop comes from the resolver (1-year maximum drawdown).
 
-Verdict and short answer, where *limit* is the user's drop limit:
+Verdict, where ratio = worst drop ÷ the user's limit:
 
-| Worst drop | Verdict |
+| Ratio | Verdict |
 |---|---|
-| Up to 1× the limit | Yes |
-| Up to about 2.5× the limit | Only at a smaller size |
-| More than that | Likely not |
+| 1 or less | "Yes, within your limit" |
+| More than 1, up to 2.5 | "Only at a smaller size" |
+| More than 2.5 | "Likely not at this size" |
 
-Pure function: `swingsVerdict(drawdown, limit)`. The exact cut-offs come from your rule (≥64% / ≥25%). Before building I'll confirm how those percentages map onto the ratio, and I'll test each boundary.
+Pure function: `swingsVerdict(drawdown, limit)`, with tests at each boundary.
 
 Tiles and bars: your limit, a typical bad month (5th-percentile 21-day return) and the worst drop, all labelled "On $X invested".
 
