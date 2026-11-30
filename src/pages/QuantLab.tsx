@@ -628,10 +628,10 @@ function QuantLabContent(props: any) {
               <FlaskConical className="h-4 w-4 md:h-5 md:w-5 text-white" />
             </div>
             <div className="md:hidden flex-1">
-              <h1 className="text-base font-bold">Quant Lab</h1>
+              <h1 className="text-base font-bold">Trading Lab</h1>
             </div>
             <div className="hidden md:block">
-              <h1 className="text-lg font-bold">Quant Lab</h1>
+              <h1 className="text-lg font-bold">Trading Lab</h1>
               <p className="text-xs text-muted-foreground">Professional-grade quantitative analysis</p>
             </div>
             
@@ -808,7 +808,7 @@ function QuantLabContent(props: any) {
                     <div className="p-2 rounded-lg bg-primary/10">
                       <FlaskConical className="h-5 w-5 text-primary" />
                     </div>
-                    <span className="text-base font-bold">Quant Lab</span>
+                    <span className="text-base font-bold">Trading Lab</span>
                   </div>
                   <Button
                     variant="ghost"

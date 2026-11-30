@@ -34,7 +34,7 @@ const DEMO_CHANGE_PERCENT = 1.75;
 const TABS = [
   { id: 'overview', label: 'Overview', icon: LineChart, color: 'text-blue-400', bg: 'bg-blue-500/10', border: 'border-blue-500/20' },
   { id: 'financials', label: 'Financials', icon: BarChart3, color: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/20' },
-  { id: 'quant', label: 'Quant Lab', icon: FlaskConical, color: 'text-violet-400', bg: 'bg-violet-500/10', border: 'border-violet-500/20' },
+  { id: 'quant', label: 'Trading Lab', icon: FlaskConical, color: 'text-violet-400', bg: 'bg-violet-500/10', border: 'border-violet-500/20' },
   { id: 'backtest', label: 'Backtest', icon: Beaker, color: 'text-cyan-400', bg: 'bg-cyan-500/10', border: 'border-cyan-500/20' },
   { id: 'news', label: 'News', icon: Newspaper, color: 'text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500/20' },
   { id: 'sec', label: 'SEC', icon: FileText, color: 'text-rose-400', bg: 'bg-rose-500/10', border: 'border-rose-500/20' },

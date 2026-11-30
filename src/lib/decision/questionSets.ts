@@ -188,7 +188,7 @@ function fits(c: QuestionContext): QuestionView {
 
 // ---------- Trade now ----------
 function trend(c: QuestionContext): QuestionView {
-  const s50 = v(c, 'sma50'), s200 = v(c, 'sma200'), p = c.price ?? c.bars.at(-1)?.close ?? null;
+  const s50 = v(c, 'sma50'), s200 = v(c, 'sma200'), p = c.price ?? c.bars[c.bars.length - 1]?.close ?? null;
   const g50 = p && s50 ? (p / s50 - 1) * 100 : null, g200 = p && s200 ? (p / s200 - 1) * 100 : null;
   const up = g50 != null && g50 > 0, up200 = g200 != null && g200 > 0;
   const status: Status = g50 == null ? 'unknown' : up && (g200 == null || up200) ? 'good' : !up && g200 != null && !up200 ? 'bad' : 'mixed';
@@ -286,7 +286,7 @@ function sellCondition(c: QuestionContext): QuestionView {
   const cond = c.thesis?.sell_condition;
   const since = sinceBars(c);
   const entry = c.thesis?.price_at_decision ?? c.holding?.costPerShare ?? since[0]?.close ?? null;
-  const p = c.price ?? c.bars.at(-1)?.close ?? null;
+  const p = c.price ?? c.bars[c.bars.length - 1]?.close ?? null;
   const chg = entry && p ? (p / entry - 1) * 100 : null;
   let worst: number | null = null;
   if (since.length > 1) { let peak = since[0].close; worst = 0; for (const b of since) { peak = Math.max(peak, b.close); worst = Math.min(worst, (b.close / peak - 1) * 100); } }
@@ -317,9 +317,9 @@ function tooBig(c: QuestionContext): QuestionView {
 
 function whatChanged(c: QuestionContext): QuestionView {
   const since = sinceBars(c);
-  const rSince = since.length > 1 ? (since.at(-1)!.close / since[0].close - 1) * 100 : null;
+  const rSince = since.length > 1 ? (since[since.length - 1]!.close / since[0].close - 1) * 100 : null;
   const r3 = v(c, 'return_3m');
-  const m1 = c.bars.length > 22 ? (c.bars.at(-1)!.close / c.bars.at(-22)!.close - 1) * 100 : null;
+  const m1 = c.bars.length > 22 ? (c.bars[c.bars.length - 1]!.close / c.bars[c.bars.length - 22]!.close - 1) * 100 : null;
   const sinceLabel = since[0] ? `Since ${shortDate(since[0].date)}` : 'Since you decided';
   const bars: ChartBar[] = ([[sinceLabel, rSince], ['Last 3 months', r3], ['Last month', m1]] as [string, number | null][])
     .filter(([, x]) => x != null).map(([label, x]) => ({ label, value: x!, display: pct(x!), tone: label === sinceLabel ? 'stock' : 'neutral' }));

@@ -145,10 +145,12 @@ export function Layout({ children }: LayoutProps) {
       </div>
       
       <div className="flex flex-col flex-1 min-w-0">
-        {/* Ticker stream - hidden on mobile */}
-        <div className="hidden sm:block">
-          <TickerStream />
-        </div>
+        {/* Ticker stream - hidden on mobile, and on stock pages (moving content, WCAG 2.2.2) */}
+        {!location.pathname.startsWith("/stock/") && (
+          <div className="hidden sm:block">
+            <TickerStream />
+          </div>
+        )}
         <TopBar onOpenSearch={() => setSearchOpen(true)} />
         
         {/* Quick Start Banner for new users */}

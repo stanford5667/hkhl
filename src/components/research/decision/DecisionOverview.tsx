@@ -61,7 +61,7 @@ function Flow({ ticker, sector, price, dayLow, dayHigh, onTab, goal, resolved }:
   const save = useSaveDecision(ticker);
   const saveGuesses = useSaveGuesses(ticker);
   const [authOpen, setAuthOpen] = useState(false);
-  const livePrice = price ?? bars.at(-1)?.close ?? null;
+  const livePrice = price ?? bars[bars.length - 1]?.close ?? null;
 
   const studies = useMemo(() => {
     if (bars.length < 260) return { habit: null, setup: null };
@@ -153,7 +153,7 @@ function Flow({ ticker, sector, price, dayLow, dayHigh, onTab, goal, resolved }:
         </p>
       )}
       <PriceStrip bars={bars} goal={goal} since={goal === 'hold' ? since : null} metrics={metrics} dayLow={dayLow} dayHigh={dayHigh} />
-      {isMobile && <MobileStepBar {...stepProps} order={order} />}
+      {isMobile && <div className="space-y-2"><MobileStepBar {...stepProps} order={order} /><ExperienceLevelToggle value={level} onChange={setLevel} /></div>}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:gap-6">
         {!isMobile && (
           <aside className={`${CARD} md:col-span-4 flex flex-col`}>

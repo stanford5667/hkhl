@@ -1,12 +1,8 @@
-import { ReactNode, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Input } from '@/components/ui/input';
+import { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { TrendingUp, TrendingDown, Star, Plus } from 'lucide-react';
 import {
-  Search, 
   LayoutDashboard, 
   FlaskConical, 
   BarChart3, 
@@ -15,7 +11,6 @@ import {
   MessageCircle, 
   Beaker,
   ArrowLeft,
-  ArrowRight
 } from 'lucide-react';
 
 export interface StockDetailTab {
@@ -48,17 +43,6 @@ interface StockDetailLayoutProps {
   headerCenter?: ReactNode;
 }
 
-// Color classes for each tab category
-const tabColorClasses: Record<string, { active: string; indicator: string }> = {
-  blue: { active: 'bg-blue-600 text-white', indicator: 'bg-blue-500' },
-  emerald: { active: 'bg-emerald-600 text-white', indicator: 'bg-emerald-500' },
-  violet: { active: 'bg-violet-600 text-white', indicator: 'bg-violet-500' },
-  amber: { active: 'bg-amber-600 text-white', indicator: 'bg-amber-500' },
-  cyan: { active: 'bg-cyan-600 text-white', indicator: 'bg-cyan-500' },
-  rose: { active: 'bg-rose-600 text-white', indicator: 'bg-rose-500' },
-  primary: { active: 'bg-primary text-primary-foreground', indicator: 'bg-primary' },
-};
-
 export function StockDetailLayout({
   ticker,
   companyName,
@@ -77,7 +61,7 @@ export function StockDetailLayout({
   headerCenter,
 }: StockDetailLayoutProps) {
   const isPositive = (change || 0) >= 0;
-  const btn = 'inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+  const btn = 'inline-flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border px-2 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
   return (
     <div className="flex h-[calc(100vh-56px-64px)] flex-col md:h-[calc(100vh-64px)]">
@@ -107,23 +91,23 @@ export function StockDetailLayout({
           <div className="grid grid-cols-2 gap-2 md:col-span-3">
             {onWatch && (
               <button type="button" onClick={onWatch} className={btn} aria-pressed={!!isWatching}>
-                <Star className={cn('h-4 w-4', isWatching && 'fill-primary text-primary')} />{isWatching ? 'Watching' : 'Watch'}
+                <Star className={cn('hidden h-4 w-4 shrink-0 2xl:inline', isWatching && 'fill-primary text-primary')} />{isWatching ? 'Watching' : 'Watch'}
               </button>
             )}
             {onAddToPortfolio && (
               <button type="button" onClick={onAddToPortfolio} className={btn}>
-                <Plus className="h-4 w-4" />Add to portfolio
+                <Plus className="hidden h-4 w-4 shrink-0 2xl:inline" />Add to portfolio
               </button>
             )}
           </div>
         </div>
         <nav aria-label="Stock sections" className="overflow-x-auto scrollbar-hide border-t border-border">
-          <div role="tablist" className="mx-auto grid min-w-max max-w-[1200px] md:min-w-0" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(112px, 1fr))` }}>
+          <div className="mx-auto grid min-w-max max-w-[1200px] md:min-w-0" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(112px, 1fr))` }}>
             {tabs.map(tab => {
               const isActive = activeTab === tab.id;
               return (
-                <button key={tab.id} type="button" role="tab" aria-selected={isActive} onClick={() => onTabChange(tab.id)}
-                  className={cn('flex flex-col items-center gap-0.5 border-b-2 px-2 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                <button key={tab.id} type="button" aria-current={isActive ? 'page' : undefined} onClick={() => onTabChange(tab.id)}
+                  className={cn('flex flex-col items-center gap-0.5 rounded-none border-b-2 px-2 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                     isActive ? 'border-cta text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
                   <span className="text-sm font-semibold">{tab.label}</span>
                   {tab.question && <span className="text-xs text-muted-foreground">{tab.question}</span>}

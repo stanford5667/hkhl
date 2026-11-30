@@ -27,6 +27,8 @@ const FinancialsSection = lazy(() => import('@/components/financials/FinancialsS
 const IntegratedResearchView = lazy(() => import('@/components/research').then(m => ({ default: m.IntegratedResearchView })));
 // ALAOverviewTab is the default tab — eagerly import for faster initial render
 import { ALAOverviewTab } from '@/components/research';
+import { DecisionOverview } from '@/components/research/decision/DecisionOverview';
+import { GoalSwitch } from '@/components/research/decision/GoalSwitch';
 const ETFOverviewTab = lazy(() => import('@/components/research/ETFOverviewTab').then(m => ({ default: m.ETFOverviewTab })));
 const ETFHoldingsTab = lazy(() => import('@/components/research/ETFHoldingsTab').then(m => ({ default: m.ETFHoldingsTab })));
 
@@ -185,6 +187,8 @@ export default function PublicStockView() {
   
   const isETF = details?.assetCategory === 'etf';
   const isCrypto = details?.assetCategory === 'crypto';
+  // The guided decision flow is for stocks only; ETF and crypto keep their existing views.
+  const isStock = !!details && (!details.assetCategory || details.assetCategory === 'stock');
 
   // Fetch ETF-specific data when viewing an ETF
   const { data: etfData, isLoading: isLoadingETFData } = useETFData(ticker, isETF);
@@ -425,6 +429,11 @@ export default function PublicStockView() {
                   onNavigateToBacktest={() => setActiveTab('backtest')}
                 />
               </Suspense>
+            ) : isLoadingDetails && !details ? (
+              <TabLoader />
+            ) : isStock ? (
+              <DecisionOverview ticker={ticker} sector={details?.sector} price={quote?.price ?? null}
+                dayLow={quote?.low ?? null} dayHigh={quote?.high ?? null} onTab={setActiveTab} />
             ) : (
               <ALAOverviewTab
                 ticker={ticker}
@@ -443,8 +452,8 @@ export default function PublicStockView() {
               />
             )}
 
-            {/* Sign In CTA */}
-            {!user && (
+            {/* Sign In CTA (stocks gate at save instead) */}
+            {!user && !isStock && (
               <Card className="bg-gradient-to-r from-primary/10 to-secondary/30 border-primary/20">
                 <CardContent className="py-4">
                   <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -566,6 +575,8 @@ export default function PublicStockView() {
       onWatch={() => { void watch.toggle(); }}
       isWatching={watch.watching}
       onAddToPortfolio={handleAddToPortfolio}
+      sector={details?.sector}
+      headerCenter={isStock && activeTab === 'overview' ? <GoalSwitch ticker={ticker} /> : undefined}
     >
       {renderTabContent()}
       {watch.dialog}

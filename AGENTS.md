@@ -8,3 +8,16 @@
 - Peer comparisons use `sector-peer-stats` (Polygon closes + SEC XBRL frames, cached daily in `sector_peer_stats`); show "unavailable" below 10 peers instead of grading.
 - Position/sector limits read from `DEFAULT_LIMITS` in `src/lib/evaluation/types.ts` until a stored Investor Policy Statement replaces them.
 - Theses live in `ticker_theses` (history per ticker), linked to a watchlist item or portfolio company; Watch and Add to portfolio are separate actions.
+
+# Stock decision page
+- Stock Overview is a one-screen guided flow (`src/components/research/decision/*`) built from pure question sets (`src/lib/decision/*`); ETF/crypto keep their own views.
+- Every displayed stock metric comes from `resolveMetrics` (`src/lib/metrics/*`), one registered source and period each; conflicting numbers broke user trust.
+- Goal (`?goal=`) lives in the URL so the header switch and the flow share it; saved goal/setup go to `user_page_preferences`, decisions to `ticker_theses`.
+- Pattern claims must pass `edgeCheck` (baseline, ≥30 cases, still true in past year, BH-corrected) before being called real.
+
+# Layout & symmetry
+- 12-col grid, max-width 1200px centered, 24px gutters; 8/16/24/32 spacing; cards 24px padding + 16px radius, inner tiles 12px radius.
+- Side-by-side cards stretch to equal height; variable-length text goes full width or its own row, never leaving blank space beside a shorter card.
+- Equal-width groups: tabs, goal tiles, stat tiles, decision buttons, header button pair; status tags are fixed width.
+- One solid primary button per view using the `cta` token (#2563EB, passes 4.5:1 with white); everything else outlined.
+- Visible 2px focus ring; radio semantics for goal, level and decision choices; no text under 12px.

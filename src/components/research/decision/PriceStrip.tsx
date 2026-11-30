@@ -53,7 +53,7 @@ export function PriceStrip({ bars, goal, since, metrics, dayLow, dayHigh }: {
               <YAxis yAxisId="v" hide domain={[0, (max: number) => max * 4]} />
               <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12, fontSize: 12 }}
                 formatter={(v: number, n: string) => [n === 'volume' ? v.toLocaleString() : usd(v, 2), n === 'sma' ? '50-day avg' : n === 'close' ? 'Close' : 'Volume']} />
-              {hasVolume && <Bar yAxisId="v" dataKey="volume" fill="hsl(var(--muted-foreground) / 0.25)" isAnimationActive={false} />}
+              {hasVolume && <Bar yAxisId="v" dataKey="volume" fill="hsl(var(--border))" isAnimationActive={false} />}
               <Line yAxisId="p" dataKey="close" stroke="hsl(var(--cta))" dot={false} strokeWidth={1.75} isAnimationActive={false} />
               <Line yAxisId="p" dataKey="sma" stroke="hsl(var(--warning))" dot={false} strokeWidth={1.25} strokeDasharray="4 3" isAnimationActive={false} connectNulls />
             </ComposedChart>

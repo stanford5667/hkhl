@@ -277,42 +277,19 @@ export interface AssetTab {
   icon: React.ElementType;
   shortLabel?: string;
   color?: string;
+  question?: string;
 }
 
 export function getTabsForAssetType(assetInfo: AssetTypeInfo): AssetTab[] {
-  const tabs: AssetTab[] = [
-    // Overview is always shown
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard, color: 'blue' },
-    // Backtest is always second
-    { id: 'backtest', label: 'Backtest', icon: Beaker, color: 'primary' },
-  ];
-  
-  // Financials tab only for stocks
-  if (assetInfo.hasFinancials) {
-    tabs.push({ id: 'financials', label: 'Financials', icon: BarChart3, color: 'emerald' });
-  }
-  
-  // Holdings tab for ETFs and mutual funds
-  if (assetInfo.hasHoldings) {
-    tabs.push({ id: 'holdings', label: 'Holdings', icon: PieChart, shortLabel: 'Holdings', color: 'violet' });
-  }
-  
-  // Quant Lab - useful for most tradable assets
-  tabs.push({ id: 'quant-lab', label: 'Quant Lab', icon: FlaskConical, shortLabel: 'Quant', color: 'violet' });
-  
-  // News is always shown
-  tabs.push({ id: 'news', label: 'News', icon: Newspaper, color: 'amber' });
-  
-  // SEC filings for stocks and regulated funds
-  if (assetInfo.hasSECFilings) {
-    tabs.push({ id: 'sec', label: 'SEC Filings', icon: FileText, shortLabel: 'SEC', color: 'cyan' });
-  }
-  
-  // Social/Analyst for stocks
-  if (assetInfo.hasAnalystRatings) {
-    tabs.push({ id: 'analyst-social', label: 'Analyst & Social', icon: MessageCircle, shortLabel: 'Social', color: 'rose' });
-  }
-  
+  // Equal-width text tabs; each subtitle is the question the tab answers.
+  const tabs: AssetTab[] = [{ id: 'overview', label: 'Overview', icon: LayoutDashboard, question: 'Your decision' }];
+  if (assetInfo.hasFinancials) tabs.push({ id: 'financials', label: 'Financials', icon: BarChart3, question: 'Is it healthy?' });
+  if (assetInfo.hasHoldings) tabs.push({ id: 'holdings', label: 'Holdings', icon: PieChart, question: 'What does it own?' });
+  tabs.push({ id: 'news', label: 'News', icon: Newspaper, question: 'What changed?' });
+  if (assetInfo.hasSECFilings) tabs.push({ id: 'sec', label: 'Filings', icon: FileText, question: 'What is reported?' });
+  tabs.push({ id: 'backtest', label: 'Backtest', icon: Beaker, question: 'Would a rule work?' });
+  tabs.push({ id: 'quant-lab', label: 'Trading Lab', icon: FlaskConical, question: 'Repeatable habits?' });
+  if (assetInfo.hasAnalystRatings) tabs.push({ id: 'analyst-social', label: 'Analyst & Social', icon: MessageCircle, question: 'What do others say?' });
   return tabs;
 }
 

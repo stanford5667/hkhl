@@ -103,7 +103,7 @@ export interface TickerSnapshotData {
   currentPrice: number;
   dailyVolatility: number;
   streaks: StreaksData;
-  priceBars: { date: string; close: number }[];
+  priceBars: { date: string; close: number; volume?: number | null }[];
   consecutive: ConsecutiveDaysData;
   closeVsPrior: CloseVsPriorData;
   volatility: VolatilityData;

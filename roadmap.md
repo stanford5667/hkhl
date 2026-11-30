@@ -1,8 +1,10 @@
 # Roadmap
 ## Second pass (not started)
-- Investor Policy Statement replacing default 10%/25% limits
-- Thesis review reminders and "My theses" view; outcome comparison / Sim Trading tie-in
-- First-run onboarding checklist, per-page tours, "Watch a PM evaluate AAPL"
-- Migrate old EducationalTooltip components onto the glossary
-- Industry-level peers, ETF/crypto factor scores, dividend data for Income style
+- Re-check notifications (email/in-app) for decisions whose `recheck_at` is due; today they only show on the page
+- Investor Policy Statement editor replacing default 10%/25% limits ("Set your own" links to the investment plan for now)
+- Edge check on every Trading Lab study result (trade questions already use it)
+- Question-card layout on Financials, News and Filings tabs
+- "Compare with a peer" side by side (links to the screener for now)
+- Explainers beyond worst drop, volatility, beta and P/E
+- ETF/crypto decision flows
 - Prompt to backfill share counts on existing portfolio rows

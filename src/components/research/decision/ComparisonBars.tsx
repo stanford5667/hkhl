@@ -12,7 +12,7 @@ export function ComparisonBars({ bars, caption }: { bars: ChartBar[]; caption?: 
       {caption && <figcaption className="text-xs text-muted-foreground">{caption}</figcaption>}
       {bars.map(b => {
         const w = `${(Math.abs(b.value) / max) * (split ? 50 : 100)}%`;
-        const color = b.tone === 'limit' ? 'bg-warning' : b.tone === 'stock' ? 'bg-cta' : 'bg-muted-foreground/50';
+        const color = b.tone === 'limit' ? 'bg-warning' : b.tone === 'stock' ? 'bg-cta' : 'bg-muted-foreground';
         return (
           <div key={b.label} className="grid grid-cols-[minmax(0,9rem)_1fr_5rem] items-center gap-2 text-xs">
             <span className="truncate text-muted-foreground">{b.label}</span>

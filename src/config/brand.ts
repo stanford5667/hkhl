@@ -67,7 +67,7 @@ export const PAGE_CONFIG = {
   quantLab: {
     preset: 'violet' as const,
     icon: 'FlaskConical',
-    title: 'Quant Lab',
+    title: 'Trading Lab',
   },
   investmentPlan: {
     preset: 'violet' as const,

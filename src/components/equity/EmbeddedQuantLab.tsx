@@ -298,11 +298,11 @@ function EmbeddedQuantLabContent({
               <FlaskConical className="h-4 w-4 text-white" />
             </div>
             <div className="hidden md:block">
-              <h2 className="text-base font-bold">Quant Lab</h2>
+              <h2 className="text-base font-bold">Trading Lab</h2>
               <p className="text-xs text-muted-foreground">{companyName}</p>
             </div>
             <div className="md:hidden">
-              <h2 className="text-sm font-bold">Quant Lab</h2>
+              <h2 className="text-sm font-bold">Trading Lab</h2>
             </div>
             
             {/* Mobile toggle */}
