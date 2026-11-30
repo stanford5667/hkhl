@@ -11,6 +11,7 @@
 
 # Stock decision page
 - Stock Overview is a one-screen guided flow (`src/components/research/decision/*`) built from pure question sets (`src/lib/decision/*`); ETF/crypto keep their own views.
+- Keep a full-size, dated stock price chart above the guided questions, sharing verified snapshot bars with the metrics resolver so chart and evidence agree.
 - Every displayed stock metric comes from `resolveMetrics` (`src/lib/metrics/*`), one registered source and period each; conflicting numbers broke user trust.
 - Goal (`?goal=`) lives in the URL so the header switch and the flow share it; saved goal/setup go to `user_page_preferences`, decisions to `ticker_theses`.
 - Pattern claims must pass `edgeCheck` (baseline, ≥30 cases, still true in past year, BH-corrected) before being called real.
