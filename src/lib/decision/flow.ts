@@ -6,21 +6,21 @@ export type FlowAction =
   | { type: 'saved'; id: string }
   | { type: 'edit' };
 
-export const SETUP = 'setup', SUMMARY = 'summary', SAVED = 'saved';
+export const SUMMARY = 'summary', SAVED = 'saved';
 
-/** Linear order of steps for a goal. Keep holding has no setup step. */
-export function stepOrder(questionIds: string[], hasSetup: boolean): string[] {
-  return [...(hasSetup ? [SETUP] : []), ...questionIds, SUMMARY];
+/** Linear order of steps: questions, then the decision. Setup is an optional side panel, not a step. */
+export function stepOrder(questionIds: string[]): string[] {
+  return [...questionIds, SUMMARY];
 }
 
 export function initialFlow(order: string[]): FlowState {
-  return { step: order[0], reviewed: order[0] && order[0] !== SETUP && order[0] !== SUMMARY ? [order[0]] : [], guesses: {}, choice: null, savedId: null };
+  return { step: order[0], reviewed: order[0] && order[0] !== SUMMARY ? [order[0]] : [], guesses: {}, choice: null, savedId: null };
 }
 
 export function flowReducer(s: FlowState, a: FlowAction): FlowState {
   switch (a.type) {
     case 'go': {
-      const isQuestion = a.step !== SETUP && a.step !== SUMMARY && a.step !== SAVED;
+      const isQuestion = a.step !== SUMMARY && a.step !== SAVED;
       return { ...s, step: a.step, reviewed: isQuestion && !s.reviewed.includes(a.step) ? [...s.reviewed, a.step] : s.reviewed };
     }
     case 'guess': return { ...s, guesses: { ...s.guesses, [a.id]: a.option } };

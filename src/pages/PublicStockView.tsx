@@ -28,7 +28,8 @@ const IntegratedResearchView = lazy(() => import('@/components/research').then(m
 // ALAOverviewTab is the default tab — eagerly import for faster initial render
 import { ALAOverviewTab } from '@/components/research';
 import { DecisionOverview } from '@/components/research/decision/DecisionOverview';
-import { GoalSwitch } from '@/components/research/decision/GoalSwitch';
+import { useStockGoal } from '@/hooks/useStockDecision';
+import { GOALS } from '@/lib/decision/goals';
 const ETFOverviewTab = lazy(() => import('@/components/research/ETFOverviewTab').then(m => ({ default: m.ETFOverviewTab })));
 const ETFHoldingsTab = lazy(() => import('@/components/research/ETFHoldingsTab').then(m => ({ default: m.ETFHoldingsTab })));
 
@@ -185,6 +186,13 @@ export default function PublicStockView() {
     return DEFAULT_STOCK_TABS;
   }, [details?.assetTypeInfo]);
   
+  const { goal: stockGoal } = useStockGoal(ticker || '');
+  // Stocks: six section tabs; Decide holds the guided flow and its subtitle follows the goal.
+  const stockTabs = useMemo(() => {
+    const sub: Record<string, string> = { sec: 'What was reported?', 'quant-lab': 'Any repeatable habits?' };
+    return assetTabs.filter(t => ['overview', 'financials', 'news', 'sec', 'backtest', 'quant-lab'].includes(t.id))
+      .map(t => t.id === 'overview' ? { ...t, label: 'Decide', question: GOALS.find(g => g.id === stockGoal)?.tab ?? 'Should I own it?' } : { ...t, question: sub[t.id] ?? t.question });
+  }, [assetTabs, stockGoal]);
   const isETF = details?.assetCategory === 'etf';
   const isCrypto = details?.assetCategory === 'crypto';
   // The guided decision flow is for stocks only; ETF and crypto keep their existing views.
@@ -567,16 +575,15 @@ export default function PublicStockView() {
       exchange={details?.primaryExchange}
       activeTab={activeTab}
       onTabChange={setActiveTab}
-      tabs={assetTabs}
+      tabs={isStock ? stockTabs : assetTabs}
       onBack={() => navigate(-1)}
       price={quote?.price}
       change={quote?.change}
       changePercent={quote?.changePercent}
-      onWatch={() => { void watch.toggle(); }}
+      onWatch={isStock ? undefined : () => { void watch.toggle(); }}
       isWatching={watch.watching}
-      onAddToPortfolio={handleAddToPortfolio}
+      onAddToPortfolio={isStock ? undefined : handleAddToPortfolio}
       sector={details?.sector}
-      headerCenter={isStock && activeTab === 'overview' ? <GoalSwitch ticker={ticker} /> : undefined}
     >
       {renderTabContent()}
       {watch.dialog}

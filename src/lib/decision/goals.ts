@@ -1,10 +1,12 @@
 export type Goal = 'own' | 'trade' | 'hold' | 'learn';
-export const GOALS: { id: Goal; label: string }[] = [
-  { id: 'own', label: 'Own for years' },
-  { id: 'trade', label: 'Trade now' },
-  { id: 'hold', label: 'Keep holding?' },
-  { id: 'learn', label: 'Just learning' },
+export const GOALS: { id: Goal; label: string; sub: string; tab: string }[] = [
+  { id: 'own', label: 'Own for years', sub: 'Long-term investor', tab: 'Should I own it?' },
+  { id: 'trade', label: 'Trade now', sub: 'Days to weeks', tab: 'Is it a trade now?' },
+  { id: 'hold', label: 'Keep holding?', sub: 'I already own it', tab: 'Keep holding it?' },
+  { id: 'learn', label: 'Just learning', sub: 'Guess, then check', tab: 'Guess, then check' },
 ];
+export const AMOUNT_MIN = 1, AMOUNT_MAX = 10_000_000;
+export const validAmount = (n: number) => Number.isFinite(n) && n >= AMOUNT_MIN && n <= AMOUNT_MAX;
 export const isGoal = (v: unknown): v is Goal => v === 'own' || v === 'trade' || v === 'hold' || v === 'learn';
 
 /** Short horizons in the investor questionnaire mean trading. */
@@ -28,35 +30,37 @@ export function dropLimitFromQuestionnaire(tol: number | null | undefined): numb
 
 export const DECISIONS: Record<Goal, { id: string; label: string; meaning: string }[]> = {
   own: [
-    { id: 'buy', label: 'Buy', meaning: 'Add it within your limits' },
-    { id: 'watch', label: 'Watch', meaning: 'Revisit after news' },
-    { id: 'pass', label: 'Pass', meaning: 'Not for you now' },
+    { id: 'buy', label: 'Buy', meaning: 'Within my limits' },
+    { id: 'watch', label: 'Watch', meaning: 'Check again later' },
+    { id: 'pass', label: 'Pass', meaning: 'Not for me now' },
   ],
   learn: [
-    { id: 'buy', label: 'Buy', meaning: 'Add it within your limits' },
-    { id: 'watch', label: 'Watch', meaning: 'Revisit after news' },
-    { id: 'pass', label: 'Pass', meaning: 'Not for you now' },
+    { id: 'buy', label: 'Buy', meaning: 'Within my limits' },
+    { id: 'watch', label: 'Watch', meaning: 'Check again later' },
+    { id: 'pass', label: 'Pass', meaning: 'Not for me now' },
   ],
   trade: [
-    { id: 'take', label: 'Take it', meaning: 'Trade within your limits' },
-    { id: 'watch', label: 'Watch', meaning: 'Wait for a better setup' },
-    { id: 'pass', label: 'Pass', meaning: 'Skip this one' },
+    { id: 'take', label: 'Take it', meaning: 'With my stop set' },
+    { id: 'watch', label: 'Watch', meaning: 'Wait for a setup' },
+    { id: 'pass', label: 'Pass', meaning: 'Skip it' },
   ],
   hold: [
-    { id: 'keep', label: 'Keep', meaning: 'Your reason still holds' },
-    { id: 'trim', label: 'Trim', meaning: 'Bring it back to your limit' },
-    { id: 'sell', label: 'Sell', meaning: 'Your reason no longer holds' },
+    { id: 'keep', label: 'Keep', meaning: 'Reasons hold' },
+    { id: 'trim', label: 'Trim', meaning: 'Reduce it' },
+    { id: 'sell', label: 'Sell', meaning: 'Reasons gone' },
   ],
 };
 
 export const STEP_TITLE: Record<Goal, (t: string) => string> = {
   own: t => `Should I own ${t}?`,
-  learn: t => `Learning with ${t}`,
+  learn: t => `Should I own ${t}?`,
   trade: t => `Is ${t} a trade now?`,
   hold: t => `Keep holding ${t}?`,
 };
-export const FINAL_LABEL: Record<Goal, string> = { own: 'Your decision', learn: 'Your decision', trade: 'Your trade plan', hold: 'Your review' };
-export const LAST_NEXT: Record<Goal, string> = { own: 'See my summary', learn: 'See my summary', trade: 'Build my trade plan', hold: 'Review my position' };
+export const FINAL_LABEL: Record<Goal, string> = { own: 'Decide', learn: 'Decide', trade: 'Trade plan', hold: 'Review' };
+export const STEP_HELPER: Record<Goal, string> = { own: 'Answer 5 questions, then decide.', learn: 'Answer 5 questions, then decide.', trade: 'Answer 5 questions, then decide.', hold: 'Check your reasons, then review.' };
+export const setupSummary = (goal: Goal, amount: number, limit: number) =>
+  `${GOALS.find(g => g.id === goal)!.label} · $${amount.toLocaleString('en-US')} · ${limit}% limit`;
 
 /** Next check-in: the day after the next earnings report, otherwise 90 days out. */
 export function recheckDate(nextEarnings: string | null | undefined, now = new Date()): string {

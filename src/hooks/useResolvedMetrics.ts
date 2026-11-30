@@ -10,5 +10,5 @@ export function useResolvedMetrics(ticker: string) {
   const snap = useTickerSnapshot(ticker, '5Y');
   const bars = (snap.data?.priceBars ?? []) as PriceBar[];
   const metrics = useMemo(() => resolveMetrics(peers.data ?? null, bars), [peers.data, bars]);
-  return { metrics, peer: peers.data ?? null, bars, peersLoading: peers.isLoading, barsLoading: snap.isLoading, peerError: peers.error };
+  return { metrics, peer: peers.data ?? null, bars, peersLoading: peers.isLoading, barsLoading: snap.isLoading, barsError: !!snap.error, peerError: peers.error };
 }

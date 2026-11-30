@@ -66,29 +66,32 @@ export function StockDetailLayout({
   return (
     <div className="flex h-[calc(100vh-56px-64px)] flex-col md:h-[calc(100vh-64px)]">
       <div className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-sm">
-        <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-3 px-3 py-3 md:grid-cols-12 md:gap-6 md:px-4">
-          <div className="flex min-w-0 items-center gap-2 md:col-span-3">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-3 py-3 md:gap-6 md:px-4">
+          <div className="flex min-w-0 items-center gap-2">
             {onBack && (
               <Button variant="ghost" size="icon" onClick={onBack} className="h-8 w-8 shrink-0" aria-label="Go back">
                 <ArrowLeft className="h-4 w-4" />
               </Button>
             )}
             <div className="min-w-0">
-              <div className="flex items-baseline gap-2">
-                <h1 className="text-lg font-bold text-foreground">{ticker}</h1>
-                {price != null && <span className="text-base font-semibold tabular-nums text-foreground">${price.toFixed(2)}</span>}
-                {changePercent != null && (
-                  <span className={cn('inline-flex items-center gap-0.5 text-xs font-medium tabular-nums', isPositive ? 'text-success' : 'text-destructive')}>
-                    {isPositive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                    {isPositive ? '+' : ''}{changePercent.toFixed(2)}%
-                  </span>
-                )}
-              </div>
-              <p className="truncate text-xs text-muted-foreground">{[companyName, sector].filter(Boolean).join(' · ')}</p>
+              <h1 className="text-[28px] font-bold leading-none text-foreground">{ticker}</h1>
+              <p className="mt-1 truncate text-sm text-muted-foreground">{[companyName, sector].filter(Boolean).join(' · ')}</p>
             </div>
           </div>
-          <div className="min-w-0 md:col-span-6">{headerCenter}</div>
-          <div className="grid grid-cols-2 gap-2 md:col-span-3">
+          {headerCenter && <div className="min-w-0 flex-1">{headerCenter}</div>}
+          <div className="ml-auto flex items-center gap-4">
+            {price != null && (
+              <div className="text-right">
+                <div className="text-xl font-semibold tabular-nums text-foreground">${price.toFixed(2)}</div>
+                {changePercent != null && (
+                  <div className={cn('inline-flex items-center gap-0.5 text-sm font-medium tabular-nums', isPositive ? 'text-success' : 'text-destructive')}>
+                    {isPositive ? <TrendingUp className="h-3.5 w-3.5" aria-hidden /> : <TrendingDown className="h-3.5 w-3.5" aria-hidden />}
+                    {change != null && `${isPositive ? '+' : '−'}$${Math.abs(change).toFixed(2)} `}({isPositive ? '+' : ''}{changePercent.toFixed(2)}%)
+                  </div>
+                )}
+              </div>
+            )}
+          {(onWatch || onAddToPortfolio) && <div className="grid w-[260px] grid-cols-2 gap-2">
             {onWatch && (
               <button type="button" onClick={onWatch} className={btn} aria-pressed={!!isWatching}>
                 <Star className={cn('hidden h-4 w-4 shrink-0 2xl:inline', isWatching && 'fill-primary text-primary')} />{isWatching ? 'Watching' : 'Watch'}
@@ -99,17 +102,18 @@ export function StockDetailLayout({
                 <Plus className="hidden h-4 w-4 shrink-0 2xl:inline" />Add to portfolio
               </button>
             )}
+          </div>}
           </div>
         </div>
-        <nav aria-label="Stock sections" className="overflow-x-auto scrollbar-hide border-t border-border">
-          <div className="mx-auto grid min-w-max max-w-[1200px] md:min-w-0" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(112px, 1fr))` }}>
+        <nav aria-label="Stock sections" className="overflow-x-auto scrollbar-hide px-3 pb-3 md:px-4">
+          <div className="mx-auto grid min-w-max max-w-[1200px] gap-2 md:min-w-0" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(136px, 1fr))` }}>
             {tabs.map(tab => {
               const isActive = activeTab === tab.id;
               return (
                 <button key={tab.id} type="button" aria-current={isActive ? 'page' : undefined} onClick={() => onTabChange(tab.id)}
-                  className={cn('flex flex-col items-center gap-0.5 rounded-none border-b-2 px-2 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                    isActive ? 'border-cta text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-                  <span className="text-sm font-semibold">{tab.label}</span>
+                  className={cn('flex min-h-[64px] flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-2 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                    isActive ? 'border-cta bg-cta/10 text-foreground' : 'border-border text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>
+                  <span className="text-sm font-bold text-foreground">{tab.label}</span>
                   {tab.question && <span className="text-xs text-muted-foreground">{tab.question}</span>}
                 </button>
               );

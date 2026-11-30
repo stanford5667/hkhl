@@ -42,3 +42,21 @@ describe('resolveMetrics — one source per metric', () => {
     expect(r.max_drawdown_1y.source).toBe('Polygon daily closes');
   });
 });
+
+// SEC XBRL frames for INTC (CIK 50863), filing 0000050863-26-000011: FY2025 revenue $52.853B, FY2024 $53.101B,
+// FY2025 net income −$267M, equity at FY2025 end $114.281B. The old −14.0% was FY2023 vs FY2022 ($54.2B vs $63.1B).
+describe('secRatios — INTC FY2025 from SEC filings', () => {
+  it('revenue growth is revenue ÷ prior-year revenue − 1, not net margin', async () => {
+    const { secRatios } = await import('../../supabase/functions/_shared/evaluationMath');
+    const r = secRatios({ rev: 52_853e6, revPrev: 53_101e6, ni: -267e6, equity: 114_281e6 });
+    expect(r.revenue_growth! * 100).toBeCloseTo(-0.467, 3);
+    // Changing net income must not move revenue growth.
+    expect(secRatios({ rev: 52_853e6, revPrev: 53_101e6, ni: 5_000e6, equity: 114_281e6 }).revenue_growth).toBe(r.revenue_growth);
+    expect(r.net_margin! * 100).toBeCloseTo(-0.505, 3);
+  });
+  it('ROE is net income ÷ shareholders\' equity, as a percent', async () => {
+    const { secRatios } = await import('../../supabase/functions/_shared/evaluationMath');
+    expect(secRatios({ rev: 52_853e6, revPrev: 53_101e6, ni: -267e6, equity: 114_281e6 }).roe! * 100).toBeCloseTo(-0.234, 3);
+    expect(secRatios({ rev: 1, revPrev: 1, ni: 1, equity: -5 }).roe).toBeNull();
+  });
+});

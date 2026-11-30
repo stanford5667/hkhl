@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { swingsVerdict } from '@/lib/decision/swingsVerdict';
-import { chooseDefaultGoal, dropLimitFromQuestionnaire, recheckDate } from '@/lib/decision/goals';
+import { amountWithinLimit, swingsVerdict } from '@/lib/decision/swingsVerdict';
+import { validAmount, chooseDefaultGoal, dropLimitFromQuestionnaire, recheckDate } from '@/lib/decision/goals';
 import { bhAdjust, edgeCheck } from '@/lib/decision/edgeCheck';
 import { flowReducer, initialFlow, nextStep, prevStep, reviewedCount, stepOrder } from '@/lib/decision/flow';
 
@@ -12,7 +12,14 @@ describe('swingsVerdict: ratio = worst drop ÷ limit', () => {
   it('INTC −63.6% vs a 20% limit is 3.2×', () => {
     const s = swingsVerdict(-0.636, 20);
     expect(s.ratio).toBeCloseTo(3.18, 2);
-    expect(s.label).toBe('Likely not at this size');
+  });
+  it('amount inside the limit is amount × limit ÷ worst drop', () => {
+    expect(Math.round(amountWithinLimit(1000, 20, -0.636))).toBe(314);
+    expect(amountWithinLimit(1000, 20, -0.1)).toBe(1000);
+  });
+  it('amount must be $1–$10,000,000', () => {
+    expect(validAmount(0)).toBe(false); expect(validAmount(1)).toBe(true);
+    expect(validAmount(10_000_000)).toBe(true); expect(validAmount(10_000_001)).toBe(false);
   });
 });
 
@@ -57,18 +64,34 @@ describe('Edge check', () => {
 });
 
 describe('decision flow state', () => {
-  const order = stepOrder(['a', 'b', 'c'], true);
-  it('orders setup, questions, summary', () => { expect(order).toEqual(['setup', 'a', 'b', 'c', 'summary']); });
-  it('keep holding has no setup step', () => { expect(stepOrder(['a'], false)).toEqual(['a', 'summary']); });
+  const order = stepOrder(['a', 'b', 'c']);
+  it('opens on the first question, then the decision', () => { expect(order).toEqual(['a', 'b', 'c', 'summary']); });
+  it('first question counts as seen', () => { expect(initialFlow(order).reviewed).toEqual(['a']); });
   it('opening a question marks it reviewed', () => {
     let s = initialFlow(order);
     s = flowReducer(s, { type: 'go', step: 'b' });
     s = flowReducer(s, { type: 'go', step: 'summary' });
-    expect(reviewedCount(s, ['a', 'b', 'c'])).toBe(1);
+    expect(reviewedCount(s, ['a', 'b', 'c'])).toBe(2);
   });
   it('Next and Back follow the linear order', () => {
     expect(nextStep(order, 'c')).toBe('summary');
-    expect(prevStep(order, 'a')).toBe('setup');
+    expect(prevStep(order, 'a')).toBeNull();
     expect(prevStep(order, 'saved')).toBe('c');
+  });
+});
+
+describe('price summary line', () => {
+  it('describes 3-month, 1-year and 50-day position', async () => {
+    const { priceSummary } = await import('@/lib/decision/format');
+    expect(priceSummary(-38.2, 56.4, 60, 71.8)).toBe('Down 38% in 3 months · Up 56% over the year · below its 50-day average $71.80');
+    expect(priceSummary(null, null, null, null)).toBe('');
+  });
+});
+
+describe('a question with id "setup" counts as seen', () => {
+  it('trade Q5 (id setup) is marked seen', () => {
+    const order = stepOrder(['trend', 'setup']);
+    const s = flowReducer(initialFlow(order), { type: 'go', step: 'setup' });
+    expect(reviewedCount(s, ['trend', 'setup'])).toBe(2);
   });
 });

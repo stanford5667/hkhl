@@ -1,7 +1,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
-import { alignedReturns, annualizedVolatility, betaOf, dailyReturns, maxDrawdownFromReturns, periodReturn } from '../_shared/evaluationMath.ts';
+import { alignedReturns, annualizedVolatility, betaOf, dailyReturns, maxDrawdownFromReturns, periodReturn, secRatios } from '../_shared/evaluationMath.ts';
 import { fetchDailyCloses, mapLimit } from '../_shared/polygonBars.ts';
 import { annualEpsHistory, secYearPair, tickerCikMap, type SecYearPair } from '../_shared/secFundamentals.ts';
 
@@ -24,10 +24,8 @@ async function tickerValues(ticker: string, apiKey: string, from: string, to: st
   const growth = (a: number | null, b: number | null) => (a != null && b != null && b > 0 ? a / b - 1 : null);
   return {
     pe: price && eps && eps > 0 ? price / eps : null,
-    revenue_growth: growth(rev, revPrev),
+    ...secRatios({ rev, revPrev, ni, equity: eq }),
     eps_growth: growth(eps, epsPrev),
-    net_margin: ni != null && rev ? ni / rev : null,
-    roe: ni != null && eq && eq > 0 ? ni / eq : null,
     momentum_6m: periodReturn(bars, 126),
     volatility_1y: annualizedVolatility(rets),
     max_drawdown_1y: maxDrawdownFromReturns(rets),

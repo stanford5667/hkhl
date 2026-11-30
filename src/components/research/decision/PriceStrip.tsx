@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createChart, CrosshairMode, type IChartApi, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { Goal } from '@/lib/decision/goals';
 import { smaSeries, type PriceBar } from '@/lib/decision/priceStats';
 import type { ResolvedMetrics } from '@/lib/metrics/resolveMetrics';
-import { pct, usd } from '@/lib/decision/format';
-import { FOCUS, TILE } from './ui';
+import { pct, priceSummary, usd } from '@/lib/decision/format';
+import { Skeleton } from '@/components/ui/skeleton';
+import { FOCUS, SELECTED, TILE, UNSELECTED, radioKeys, rove } from './ui';
 
 type Range = '1M' | '3M' | '6M' | '1Y' | '5Y' | 'since';
 type Interval = 'D' | 'W' | 'M';
@@ -41,13 +41,26 @@ function css(v: string) {
 }
 
 /** Candlestick chart (scroll to zoom, drag to pan) using the same verified bars as the decision evidence. */
-export function PriceStrip({ bars, goal, since, metrics, dayLow, dayHigh }: {
+export function PriceStrip(props: {
   bars: PriceBar[]; goal: Goal; since: string | null; metrics: ResolvedMetrics; dayLow?: number | null; dayHigh?: number | null;
+  price?: number | null; loading?: boolean; error?: boolean;
 }) {
+  const box = 'rounded-2xl border border-border bg-card p-4 md:p-6';
+  if (props.loading) return <section aria-label="Stock price chart" aria-busy="true" className={box}><Skeleton className="h-5 w-2/3" /><Skeleton className="mt-4 h-[280px]" /></section>;
+  if (props.error || !props.bars.length) {
+    return <section aria-label="Stock price chart" className={box}><p className="text-sm text-muted-foreground">{props.error ? 'The price chart couldn\'t load. Reload the page to try again.' : 'No price history is available for this stock yet.'}</p></section>;
+  }
+  return <Chart {...props} />;
+}
+
+function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price }: Parameters<typeof PriceStrip>[0]) {
+  const [expanded, setExpanded] = useState(false);
   const initial: Range = goal === 'trade' ? '3M' : goal === 'hold' && since ? 'since' : '5Y';
   const [range, setRange] = useState<Range>(initial);
   const [interval, setInterval] = useState<Interval>(goal === 'trade' ? 'D' : 'W');
   const box = useRef<HTMLDivElement>(null);
+  const r3m = metrics.return_3m.value, r1y = metrics.return_1y.value;
+  const summary = priceSummary(r3m, r1y, price ?? bars[bars.length - 1]?.close ?? null, metrics.sma50.value);
   const chartRef = useRef<IChartApi | null>(null);
   const series = useRef<{ c: ISeriesApi<'Candlestick'>; v: ISeriesApi<'Histogram'>; s: ISeriesApi<'Line'> } | null>(null);
   const candles = useMemo(() => aggregate(bars, interval), [bars, interval]);
@@ -98,45 +111,44 @@ export function PriceStrip({ bars, goal, since, metrics, dayLow, dayHigh }: {
     { label: 'Day range', value: dayLow && dayHigh ? `${usd(dayLow, 2)}–${usd(dayHigh, 2)}` : '—' },
     { label: '50-day avg', value: s50 == null ? '—' : usd(s50, 2) },
   ];
-  const pill = (active: boolean) => cn('min-w-[44px] text-xs', FOCUS, active ? 'border-cta text-foreground' : 'border-border text-muted-foreground hover:text-foreground');
-  if (!bars.length) return null;
+  const pill = (active: boolean) => cn('h-8 min-w-[44px] rounded-md px-2 text-xs font-medium', FOCUS, active ? SELECTED : UNSELECTED);
   return (
-    <section aria-label="Stock price chart" className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-base font-semibold text-foreground">How has the price moved?</h2>
+    <section aria-label="Stock price chart" className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-base font-semibold text-foreground">{summary || 'Price history'}</p>
           <p className="text-xs text-muted-foreground">Candles · 50-bar average · Volume · Scroll to zoom, drag to move</p>
         </div>
-        <div className="flex flex-wrap gap-4">
-          <div role="radiogroup" aria-label="Candle size" className="flex gap-1">
-            {(['D', 'W', 'M'] as Interval[]).map(i => (
-              <Button key={i} type="button" variant="outline" size="sm" role="radio" aria-checked={interval === i} onClick={() => setInterval(i)} className={pill(interval === i)}>
+        <div className="flex flex-wrap items-center gap-3">
+          <div role="radiogroup" aria-label="Candle size" onKeyDown={radioKeys} className="flex gap-1">
+            {(['D', 'W', 'M'] as Interval[]).map((i, n) => (
+              <button key={i} type="button" role="radio" aria-checked={interval === i} tabIndex={rove(interval === i, n, true)} onClick={() => setInterval(i)} className={pill(interval === i)}>
                 {i === 'D' ? 'Daily' : i === 'W' ? 'Weekly' : 'Monthly'}
-              </Button>
+              </button>
             ))}
           </div>
-          <div role="radiogroup" aria-label="Chart range" className="flex gap-1">
-            {ranges.map(r => (
-              <Button key={r} type="button" variant="outline" size="sm" role="radio" aria-checked={range === r} onClick={() => setRange(r)} className={pill(range === r)}>
+          <div role="radiogroup" aria-label="Chart range" onKeyDown={radioKeys} className="flex gap-1">
+            {ranges.map((r, n) => (
+              <button key={r} type="button" role="radio" aria-checked={range === r} tabIndex={rove(range === r, n, true)} onClick={() => setRange(r)} className={pill(range === r)}>
                 {r === 'since' ? 'Since buy' : r}
-              </Button>
+              </button>
             ))}
           </div>
+          <button type="button" aria-pressed={expanded} onClick={() => setExpanded(e => !e)} className={cn('h-8 rounded-md border border-border px-2 text-xs font-medium text-foreground hover:bg-accent', FOCUS)}>
+            {expanded ? 'Collapse' : 'Expand'}
+          </button>
         </div>
       </div>
-      <div ref={box} data-testid="candle-chart" className="h-[340px] min-w-0 md:h-[420px]" />
-      <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
+      <div ref={box} data-testid="candle-chart" role="img" aria-label={`Candlestick price chart. ${summary}`} className={cn('min-w-0', expanded ? 'h-[420px]' : 'h-[280px]')} />
+      {expanded && <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
         {stats.map(s => (
           <div key={s.label} className={cn(TILE, 'flex flex-col justify-center')}>
             <dt className="text-xs text-muted-foreground">{s.label}</dt>
             <dd className="text-sm font-semibold tabular-nums text-foreground">{s.value}</dd>
           </div>
         ))}
-      </dl>
-      <div className="space-y-1 text-xs text-muted-foreground">
-        <p>How you'd use this: Compare price moves with the longer-term trend.</p>
-        <p>Evidence: Polygon · {candles[0]?.date}–{candles[candles.length - 1]?.date} · Feeds: Trend and swings</p>
-      </div>
+      </dl>}
+      <p className="text-xs text-muted-foreground">Evidence: Polygon daily prices · {candles[0]?.date}–{candles[candles.length - 1]?.date}</p>
     </section>
   );
 }

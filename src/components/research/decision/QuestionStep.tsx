@@ -7,9 +7,10 @@ import type { DrawdownPath, PriceBar } from '@/lib/decision/priceStats';
 import { ComparisonBars } from './ComparisonBars';
 import { ExplainerSwap, EXPLAINER_LINK } from './ExplainerSwap';
 import { FOCUS, OUTLINE, PRIMARY, TILE } from './ui';
+import { StepHeading } from './StepHeading';
 
 interface Props {
-  q: QuestionView; index: number; total: number; prevLabel: string | null; nextLabel: string;
+  q: QuestionView; index: number; total: number; prevLabel: string | null; nextLabel: string; crumb: string[]; autoFocus: boolean;
   onPrev: () => void; onNext: () => void; onTab: (tab: string) => void;
   learn: boolean; guess: number | undefined; onGuess: (i: number) => void;
   drawdown: DrawdownPath | null; bars: PriceBar[]; amount: number;
@@ -21,15 +22,11 @@ export function QuestionStep(p: Props) {
   const askFirst = p.learn && q.learn && p.guess == null;
   return (
     <article className="flex h-full flex-col" aria-labelledby={`q-${q.id}`}>
-      <header className="flex items-start justify-between gap-3">
-        <h3 id={`q-${q.id}`} className="text-sm font-medium text-muted-foreground">
-          Question {p.index + 1} of {p.total} · <span className="text-foreground">{q.title}</span>
-        </h3>
-        <span className={cn('w-[120px] shrink-0 rounded-full border px-2 py-0.5 text-center text-xs font-medium',
+      <StepHeading id={`q-${q.id}`} crumb={[...p.crumb, `Question ${p.index + 1} of ${p.total}`]} title={q.title} autoFocus={p.autoFocus}
+        tag={<span className={cn('mt-1 w-[120px] shrink-0 rounded-full border px-2 py-0.5 text-center text-xs font-medium',
           q.quality === 'solid' ? 'border-success/50 text-success' : q.quality === 'thin' ? 'border-warning/60 text-warning' : 'border-border text-muted-foreground')}>
           {QUALITY_LABEL[q.quality]}
-        </span>
-      </header>
+        </span>} />
 
       {askFirst ? (
         <div className="mt-6 space-y-3">
@@ -66,7 +63,7 @@ export function QuestionStep(p: Props) {
                   {q.explainer && <button type="button" onClick={() => setExplain(true)} className={cn('mt-2 text-sm font-medium text-cta underline-offset-2 hover:underline', FOCUS)}>{EXPLAINER_LINK[q.explainer]} →</button>}
                 </>}
           </div>
-          <p className="mt-4 text-sm text-foreground"><strong>For your decision:</strong> {q.forDecision}</p>
+          <p className="mt-4 text-sm text-foreground"><strong>What this means:</strong> {q.forDecision}</p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>Evidence: {q.evidence}</span>
             <span className="flex gap-3">
@@ -74,12 +71,13 @@ export function QuestionStep(p: Props) {
               {q.lesson && <Link to={`/academy/lesson/${ACADEMY_LESSONS[q.lesson].id}`} className="text-cta hover:underline">Lesson: {ACADEMY_LESSONS[q.lesson].title}</Link>}
             </span>
           </div>
+          {q.more && <button type="button" onClick={() => p.onTab(q.more!.tab)} className={cn('mt-3 self-start text-sm font-medium text-cta hover:underline', FOCUS)}>{q.more.label} →</button>}
         </>
       )}
 
-      <footer className="sticky bottom-0 mt-auto flex items-center justify-between gap-3 bg-card pt-6 pb-1">
+      <footer className="sticky bottom-0 z-10 mt-auto flex border-t border-border md:border-t-0 items-center justify-between gap-3 bg-card pt-6 pb-1">
         {p.prevLabel ? <button type="button" onClick={p.onPrev} className={cn(OUTLINE, 'max-w-[45%] truncate')}>← {p.prevLabel}</button> : <span />}
-        <button type="button" onClick={p.onNext} disabled={!!askFirst} className={cn(PRIMARY, 'max-w-[55%] truncate')}>{p.nextLabel} →</button>
+        <button type="button" onClick={p.onNext} disabled={!!askFirst} className={cn(PRIMARY, 'max-w-[60%] truncate')}>{p.nextLabel}</button>
       </footer>
     </article>
   );

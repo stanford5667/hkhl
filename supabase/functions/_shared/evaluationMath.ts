@@ -74,3 +74,16 @@ export function betaOf(asset: number[], market: number[]): number | null {
   for (let i = 0; i < n; i++) { cov += (a[i] - ma) * (m[i] - mm); vm += (m[i] - mm) ** 2; }
   return vm > 0 ? cov / vm : null;
 }
+
+/**
+ * Fiscal-year ratios from SEC values: revenue growth = revenue ÷ prior-year revenue − 1 (revenue field only),
+ * net margin = net income ÷ revenue, ROE = net income ÷ year-end shareholders' equity. Fractions; null when inputs are missing.
+ */
+export function secRatios(v: { rev: number | null; revPrev: number | null; ni: number | null; equity: number | null }) {
+  const { rev, revPrev, ni, equity } = v;
+  return {
+    revenue_growth: rev != null && revPrev != null && revPrev > 0 ? rev / revPrev - 1 : null,
+    net_margin: ni != null && rev ? ni / rev : null,
+    roe: ni != null && equity != null && equity > 0 ? ni / equity : null,
+  };
+}
