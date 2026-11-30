@@ -1038,6 +1038,39 @@ export type Database = {
         }
         Relationships: []
       }
+      coach_sessions: {
+        Row: {
+          answers: Json
+          completed_at: string | null
+          created_at: string
+          id: string
+          step: number
+          ticker: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          answers?: Json
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          step?: number
+          ticker: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          answers?: Json
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          step?: number
+          ticker?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       companies: {
         Row: {
           asset_class: string | null
@@ -5041,6 +5074,33 @@ export type Database = {
         }
         Relationships: []
       }
+      sector_peer_stats: {
+        Row: {
+          as_of: string
+          id: string
+          metric: string
+          peer_count: number
+          sector: string
+          sorted_values: Json
+        }
+        Insert: {
+          as_of?: string
+          id?: string
+          metric: string
+          peer_count?: number
+          sector: string
+          sorted_values?: Json
+        }
+        Update: {
+          as_of?: string
+          id?: string
+          metric?: string
+          peer_count?: number
+          sector?: string
+          sorted_values?: Json
+        }
+        Relationships: []
+      }
       security_rate_limits: {
         Row: {
           action_count: number | null
@@ -6649,6 +6709,51 @@ export type Database = {
           sector?: string | null
           symbol?: string
           updated_at?: string | null
+        }
+        Relationships: []
+      }
+      ticker_theses: {
+        Row: {
+          bear_case: string | null
+          bull_case: string | null
+          company_id: string | null
+          created_at: string
+          id: string
+          reviewed_at: string | null
+          sell_condition: string | null
+          target_type: string
+          ticker: string
+          updated_at: string
+          user_id: string
+          watchlist_id: string | null
+        }
+        Insert: {
+          bear_case?: string | null
+          bull_case?: string | null
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          reviewed_at?: string | null
+          sell_condition?: string | null
+          target_type?: string
+          ticker: string
+          updated_at?: string
+          user_id: string
+          watchlist_id?: string | null
+        }
+        Update: {
+          bear_case?: string | null
+          bull_case?: string | null
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          reviewed_at?: string | null
+          sell_condition?: string | null
+          target_type?: string
+          ticker?: string
+          updated_at?: string
+          user_id?: string
+          watchlist_id?: string | null
         }
         Relationships: []
       }

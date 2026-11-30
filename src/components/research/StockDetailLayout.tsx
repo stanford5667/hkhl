@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { TrendingUp, TrendingDown, Bookmark } from 'lucide-react';
+import { TrendingUp, TrendingDown, Star, Plus } from 'lucide-react';
 import {
   Search, 
   LayoutDashboard, 
@@ -38,7 +38,9 @@ interface StockDetailLayoutProps {
   price?: number;
   change?: number;
   changePercent?: number;
-  onSaveToWatchlist?: () => void;
+  onWatch?: () => void;
+  isWatching?: boolean;
+  onAddToPortfolio?: () => void;
 }
 
 // Color classes for each tab category
@@ -64,7 +66,9 @@ export function StockDetailLayout({
   price,
   change,
   changePercent,
-  onSaveToWatchlist
+  onWatch,
+  isWatching,
+  onAddToPortfolio,
 }: StockDetailLayoutProps) {
   const isPositive = (change || 0) >= 0;
   const navigate = useNavigate();
@@ -186,16 +190,16 @@ export function StockDetailLayout({
               </Button>
             </div>
 
-            {/* Save to Watchlist button */}
-            {onSaveToWatchlist && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onSaveToWatchlist}
-                className="h-8 md:h-9 gap-1.5 shrink-0"
-              >
-                <Bookmark className="h-4 w-4" />
-                <span className="hidden sm:inline">Save</span>
+            {onWatch && (
+              <Button variant="outline" size="sm" onClick={onWatch} className="h-8 md:h-9 gap-1.5 shrink-0" aria-label={isWatching ? 'Watching' : 'Watch'}>
+                <Star className={cn('h-4 w-4', isWatching && 'fill-primary text-primary')} />
+                <span className="hidden sm:inline">{isWatching ? 'Watching' : 'Watch'}</span>
+              </Button>
+            )}
+            {onAddToPortfolio && (
+              <Button size="sm" onClick={onAddToPortfolio} className="h-8 md:h-9 gap-1.5 shrink-0" aria-label="Add to portfolio">
+                <Plus className="h-4 w-4" />
+                <span className="hidden sm:inline">Add to portfolio</span>
               </Button>
             )}
 

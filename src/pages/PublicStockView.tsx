@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, lazy, Suspense, useMemo } from 'react
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useStockWatch } from '@/hooks/useStockWatch';
+import { AddToPortfolioDialog } from '@/components/research/evaluation/AddToPortfolioDialog';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -336,51 +338,27 @@ export default function PublicStockView() {
     toast.success('Quote refreshed');
   };
 
+  const [addOpen, setAddOpen] = useState(false);
+  const watch = useStockWatch(ticker || '', details?.name);
+
+  // "Add to portfolio" opens a dialog (shares, cost, thesis). Existing holdings open their page.
   const handleAddToPortfolio = async () => {
     if (!user) {
       toast.error('Please sign in to add stocks to your portfolio');
       navigate('/auth', { state: { returnTo: `/stock/${ticker}` } });
       return;
     }
-
-    // Check if already exists
     const { data: existingCompany } = await supabase
       .from('companies')
       .select('id')
       .eq('ticker_symbol', ticker)
       .eq('user_id', user.id)
       .maybeSingle();
-
     if (existingCompany) {
       navigate(`/portfolio/${existingCompany.id}`);
       return;
     }
-
-    // Create new company entry
-    const { data: newCompany, error } = await supabase
-      .from('companies')
-      .insert({
-        user_id: user.id,
-        name: details?.name || ticker,
-        ticker_symbol: ticker,
-        industry: details?.industry || null,
-        company_type: 'portfolio',
-        asset_class: 'public_equity',
-        exchange: details?.primaryExchange || null,
-        website: details?.homepageUrl || null,
-        description: details?.description || null,
-      })
-      .select('id')
-      .single();
-
-    if (error) {
-      console.error('Error creating company:', error);
-      toast.error('Failed to add to portfolio');
-      return;
-    }
-
-    toast.success('Added to portfolio');
-    navigate(`/portfolio/${newCompany.id}`);
+    setAddOpen(true);
   };
 
   if (!ticker) {
@@ -461,6 +439,7 @@ export default function PublicStockView() {
                 onRefresh={handleRefresh}
                 isRefreshing={isRefreshing}
                 onNavigateToBacktest={() => setActiveTab('backtest')}
+                onAddToPortfolio={handleAddToPortfolio}
               />
             )}
 
@@ -584,9 +563,13 @@ export default function PublicStockView() {
       price={quote?.price}
       change={quote?.change}
       changePercent={quote?.changePercent}
-      onSaveToWatchlist={handleAddToPortfolio}
+      onWatch={() => { void watch.toggle(); }}
+      isWatching={watch.watching}
+      onAddToPortfolio={handleAddToPortfolio}
     >
       {renderTabContent()}
+      {watch.dialog}
+      <AddToPortfolioDialog open={addOpen} onOpenChange={setAddOpen} ticker={ticker} price={quote?.price} details={details} />
     </StockDetailLayout>
   );
 }

@@ -35,6 +35,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { HISTORY_PERIODS, type HistoryPeriod } from '../../../supabase/functions/_shared/historyPeriod';
+import { CandidateEvaluation } from './evaluation/CandidateEvaluation';
+import { useStockWatch } from '@/hooks/useStockWatch';
 
 interface ALAOverviewTabProps {
   ticker: string;
@@ -59,6 +61,7 @@ interface ALAOverviewTabProps {
   onRefresh?: () => void;
   isRefreshing?: boolean;
   onNavigateToBacktest?: () => void;
+  onAddToPortfolio?: () => void;
 }
 
 export function ALAOverviewTab({
@@ -74,6 +77,7 @@ export function ALAOverviewTab({
   onRefresh,
   isRefreshing = false,
   onNavigateToBacktest,
+  onAddToPortfolio,
 }: ALAOverviewTabProps) {
   const isMobile = useIsMobile();
   const navigate = useNavigate();
@@ -149,27 +153,20 @@ export function ALAOverviewTab({
     
     const patterns: HistoricalPattern[] = [];
     
-    if (snapshot.rsi?.signal === 'oversold') {
-      patterns.push({ id: 'rsi_oversold', name: 'RSI Oversold', winRate: snapshot.rsi.oversoldBounces?.winRate || 55 });
-    }
-    if (snapshot.rsi?.signal === 'overbought') {
-      patterns.push({ id: 'rsi_overbought', name: 'RSI Overbought', winRate: snapshot.rsi.overboughtDrops?.winRate || 52 });
-    }
-    if (snapshot.bollinger?.signal === 'oversold') {
-      patterns.push({ id: 'bollinger_low', name: 'Near Lower Band', winRate: snapshot.bollinger.lowerBounceRate || 60 });
-    }
-    if (snapshot.bollinger?.signal === 'overbought') {
-      patterns.push({ id: 'bollinger_high', name: 'Near Upper Band', winRate: snapshot.bollinger.upperRejectionRate || 55 });
-    }
-    if (snapshot.gaps?.recentGaps?.length > 0) {
-      const recentUnfilled = snapshot.gaps.recentGaps.filter(g => !g.filled);
-      if (recentUnfilled.length > 0) {
-        patterns.push({
-          id: 'unfilled_gap',
-          name: 'Unfilled Gap',
-          winRate: snapshot.gaps.upGapFillRate || snapshot.gaps.downGapFillRate || 65
-        });
-      }
+    // Only real, sample-backed win rates. No defaults: missing data hides the pattern.
+    const real = (rate: number | null | undefined, samples: number | null | undefined) =>
+      typeof rate === 'number' && Number.isFinite(rate) && (samples ?? 0) > 0 ? rate : null;
+    const push = (id: string, name: string, rate: number | null) => { if (rate != null) patterns.push({ id, name, winRate: rate }); };
+    const totalDays = snapshot.extremeDays?.totalDays ?? 0;
+
+    if (snapshot.rsi?.signal === 'oversold') push('rsi_oversold', 'RSI Oversold', real(snapshot.rsi.oversoldBounces?.winRate, snapshot.rsi.oversoldBounces?.occurrences));
+    if (snapshot.rsi?.signal === 'overbought') push('rsi_overbought', 'RSI Overbought', real(snapshot.rsi.overboughtDrops?.winRate, snapshot.rsi.overboughtDrops?.occurrences));
+    if (snapshot.bollinger?.signal === 'oversold') push('bollinger_low', 'Near Lower Band', real(snapshot.bollinger.lowerBounceRate, totalDays));
+    if (snapshot.bollinger?.signal === 'overbought') push('bollinger_high', 'Near Upper Band', real(snapshot.bollinger.upperRejectionRate, totalDays));
+    if (snapshot.gaps?.recentGaps?.some(g => !g.filled)) {
+      const lastUnfilled = snapshot.gaps.recentGaps.filter(g => !g.filled).at(-1);
+      const rate = (lastUnfilled?.gapPercent ?? 0) < 0 ? snapshot.gaps.downGapFillRate : snapshot.gaps.upGapFillRate;
+      push('unfilled_gap', 'Unfilled Gap', real(rate, snapshot.gaps.totalGaps));
     }
     
     return patterns;
@@ -314,7 +311,8 @@ export function ALAOverviewTab({
   // Floating action handlers
   const handleAnalyze = () => navigate(`/stock/${ticker}?tab=quant-lab`);
   const handleBacktest = () => navigate(`/stock/${ticker}?tab=backtest`);
-  const handleWatchlist = () => toast.success(`${ticker} added to watchlist`);
+  const watch = useStockWatch(ticker, companyName);
+  const handleWatchlist = () => { void watch.toggle(); };
   const handleAlert = () => toast.info('Price alerts coming soon');
 
   if (isLoadingQuote || isDataLoading) {
@@ -350,8 +348,11 @@ export function ALAOverviewTab({
           onAlert={handleAlert}
         />
 
+        {watch.dialog}
         {/* Content Stack */}
         <div className="p-4 space-y-4">
+          <CandidateEvaluation ticker={ticker} sector={sector} marketCap={quote?.marketCap} fundamentals={comprehensiveFundamentals} onAddToPortfolio={onAddToPortfolio} />
+          <SupportingDataHeading />
           {/* Chart Card with Gesture Support */}
           <MobileChartCard
             defaultTimeframe={chartTimeframe}
@@ -387,6 +388,7 @@ export function ALAOverviewTab({
             />
           )}
 
+          <TimingSignalsHeading />
           {/* AI Insights Deck */}
           {insights.length > 0 && (
             <InsightsDeck 
@@ -538,8 +540,8 @@ export function ALAOverviewTab({
                   onClick={handleWatchlist}
                   className="h-9"
                 >
-                  <Star className="h-4 w-4 mr-1" />
-                  Watch
+                  <Star className={cn("h-4 w-4 mr-1", watch.watching && "fill-primary text-primary")} />
+                  {watch.watching ? 'Watching' : 'Watch'}
                 </Button>
                 <Button
                   variant="outline"
@@ -561,6 +563,10 @@ export function ALAOverviewTab({
           )}
         </CardContent>
       </Card>
+
+      {watch.dialog}
+      <CandidateEvaluation ticker={ticker} sector={sector} marketCap={quote?.marketCap} fundamentals={comprehensiveFundamentals} onAddToPortfolio={onAddToPortfolio} />
+      <SupportingDataHeading />
 
       {/* Main Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -602,6 +608,7 @@ export function ALAOverviewTab({
             </div>
           )}
 
+          <TimingSignalsHeading />
           {/* AI Insights Deck - Now visible on desktop too */}
           {insights.length > 0 && (
             <InsightsDeck 
@@ -683,3 +690,21 @@ export function ALAOverviewTab({
 }
 
 export default ALAOverviewTab;
+
+function SupportingDataHeading() {
+  return (
+    <div className="border-t border-border pt-4">
+      <h2 className="text-lg font-bold text-foreground">Supporting data</h2>
+      <p className="text-xs text-muted-foreground">The raw numbers behind the evaluation.</p>
+    </div>
+  );
+}
+
+function TimingSignalsHeading() {
+  return (
+    <div className="px-1">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Timing signals (short-term)</h3>
+      <p className="text-[11px] text-muted-foreground">Short-term price patterns that may help with entry timing. They are not the reason to own a business.</p>
+    </div>
+  );
+}
