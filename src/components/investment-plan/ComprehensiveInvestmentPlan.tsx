@@ -31,6 +31,7 @@ import { useToast } from '@/hooks/use-toast';
 import { InvestmentConceptDetail, ConceptItem } from './InvestmentConceptDetail';
 import { CompoundGrowthProjector } from './CompoundGrowthProjector';
 import { parseTextForClickableTerms } from './ClickableTerm';
+import { signedRiskAdjustedReturn } from '@/lib/performanceReturns';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // INVESTOR ARCHETYPES (Myers-Briggs Style)
@@ -298,7 +299,7 @@ export function ComprehensiveInvestmentResults({
   const expectedReturn = savedKeyMetrics?.expectedReturn?.replace('%', '') || (4 + riskScore * 0.06).toFixed(1);
   const maxDrawdown = savedKeyMetrics?.maxDrawdown?.replace('%', '') || `-${(10 + riskScore * 0.25).toFixed(0)}`;
   const expectedVolatility = savedKeyMetrics?.volatility?.replace('%', '') || (6 + riskScore * 0.14).toFixed(1);
-  const sharpeRatio = savedKeyMetrics?.sharpRatio || Math.max(0, ((parseFloat(expectedReturn) - 4.5) / parseFloat(expectedVolatility))).toFixed(2);
+  const sharpeRatio = savedKeyMetrics?.sharpRatio ?? (signedRiskAdjustedReturn(parseFloat(expectedReturn), 4.5, parseFloat(expectedVolatility))?.toFixed(2) ?? '—');
 
   // Check if rawPolicy contains an AI-generated strategy (to avoid regeneration)
   // A valid saved strategy is any non-empty content with substantial length

@@ -9,6 +9,7 @@
  */
 
 import { ScoringResult, AssetAllocation } from '@/services/questionnaireScoring';
+import { signedRiskAdjustedReturn } from '@/lib/performanceReturns';
 
 export interface InvestmentPlan {
   userName: string;
@@ -455,7 +456,7 @@ function calculateMetrics(
   
   // Sharpe ratio
   const riskFreeRate = 4.5; // Current ~4.5%
-  const sharpeRatio = Math.max(0, (expectedReturn - riskFreeRate) / expectedVolatility);
+  const sharpeRatio = signedRiskAdjustedReturn(expectedReturn, riskFreeRate, expectedVolatility);
   
   // Time horizon from input
   const timeHorizonMap: Record<string, string> = {
@@ -469,7 +470,7 @@ function calculateMetrics(
     expectedReturn: `${expectedReturn.toFixed(1)}%`,
     expectedVolatility: `${expectedVolatility.toFixed(1)}%`,
     maxDrawdown: `-${maxDrawdown.toFixed(0)}%`,
-    sharpeRatio: sharpeRatio.toFixed(2),
+    sharpeRatio: sharpeRatio?.toFixed(2) ?? '—',
     timeHorizon: timeHorizonMap[timeline] || '7-15 years',
   };
 }

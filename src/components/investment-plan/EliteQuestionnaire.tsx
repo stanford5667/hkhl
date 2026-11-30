@@ -11,6 +11,7 @@
  */
 
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { signedRiskAdjustedReturn } from '@/lib/performanceReturns';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as LucideIcons from 'lucide-react';
 import {
@@ -818,7 +819,7 @@ export function EliteQuestionnaire({ onComplete, onCancel, userId, forceNew = fa
     
     // Sharpe ratio: calculated from return and volatility
     const riskFreeRate = 4.5; // Current ~4.5% risk-free rate
-    const sharpeRatio = (expectedReturn - riskFreeRate) / expectedVolatility;
+    const sharpeRatio = signedRiskAdjustedReturn(expectedReturn, riskFreeRate, expectedVolatility);
     
     return {
       userName,
@@ -840,7 +841,7 @@ export function EliteQuestionnaire({ onComplete, onCancel, userId, forceNew = fa
         expectedReturn: `${expectedReturn.toFixed(1)}%`,
         volatility: `${expectedVolatility.toFixed(1)}%`,
         maxDrawdown: `-${calculatedMaxDrawdown.toFixed(0)}%`,
-        sharpRatio: Math.max(0, sharpeRatio).toFixed(2),
+        sharpRatio: sharpeRatio?.toFixed(2) ?? '—',
         timeHorizon: `${timeline} years`,
       },
       narrative: buildNarrative(riskScore, responses, userName),

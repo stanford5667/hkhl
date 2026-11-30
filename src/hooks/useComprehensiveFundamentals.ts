@@ -6,6 +6,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAssetMetrics } from './useAssetMetrics';
+import { useTickerSnapshot } from './useTickerSnapshot';
+import { calculatePerformanceReturns, type PerformanceReturns } from '@/lib/performanceReturns';
 
 // Balance sheet data from edge function
 interface BalanceSheetData {
@@ -81,18 +83,6 @@ interface EnhancedFundamentalsData {
 interface EarningsPrediction {
   predicted_outcome: string | null;
   confidence_score: number | null;
-}
-
-// Performance returns structure
-interface PerformanceReturns {
-  day1: number | null;
-  week1: number | null;
-  month1: number | null;
-  month3: number | null;
-  month6: number | null;
-  year1: number | null;
-  year3: number | null;
-  year5: number | null;
 }
 
 // Full comprehensive fundamentals interface
@@ -203,73 +193,6 @@ async function fetchEarningsPrediction(ticker: string): Promise<EarningsPredicti
   return data;
 }
 
-// Fetch custom period returns from market_daily_bars
-async function fetchPerformanceReturns(ticker: string): Promise<PerformanceReturns> {
-  const returns: PerformanceReturns = {
-    day1: null,
-    week1: null,
-    month1: null,
-    month3: null,
-    month6: null,
-    year1: null,
-    year3: null,
-    year5: null,
-  };
-  
-  try {
-    const endDate = new Date();
-    const startDate = new Date();
-    startDate.setFullYear(endDate.getFullYear() - 5);
-    
-    const { data: bars, error } = await supabase
-      .from('market_daily_bars')
-      .select('bar_date, close')
-      .eq('ticker', ticker)
-      .gte('bar_date', startDate.toISOString().split('T')[0])
-      .lte('bar_date', endDate.toISOString().split('T')[0])
-      .order('bar_date', { ascending: false });
-    
-    if (error || !bars || bars.length < 2) {
-      return returns;
-    }
-    
-    const currentPrice = bars[0].close;
-    
-    // Find prices at different intervals
-    const findPriceAtDaysAgo = (daysAgo: number): number | null => {
-      const targetDate = new Date();
-      targetDate.setDate(targetDate.getDate() - daysAgo);
-      
-      for (const bar of bars) {
-        const barDate = new Date(bar.bar_date);
-        if (barDate <= targetDate) {
-          return bar.close;
-        }
-      }
-      return null;
-    };
-    
-    const calculateReturn = (pastPrice: number | null): number | null => {
-      if (!pastPrice || pastPrice === 0) return null;
-      return Math.round(((currentPrice - pastPrice) / pastPrice) * 10000) / 100;
-    };
-    
-    returns.day1 = calculateReturn(findPriceAtDaysAgo(1));
-    returns.week1 = calculateReturn(findPriceAtDaysAgo(7));
-    returns.month1 = calculateReturn(findPriceAtDaysAgo(30));
-    returns.month3 = calculateReturn(findPriceAtDaysAgo(90));
-    returns.month6 = calculateReturn(findPriceAtDaysAgo(180));
-    returns.year1 = calculateReturn(findPriceAtDaysAgo(365));
-    returns.year3 = calculateReturn(findPriceAtDaysAgo(365 * 3));
-    returns.year5 = calculateReturn(findPriceAtDaysAgo(365 * 5));
-    
-  } catch (err) {
-    console.error('[useComprehensiveFundamentals] Error fetching returns:', err);
-  }
-  
-  return returns;
-}
-
 // Fetch average volume from market_daily_bars
 async function fetchAvgVolume(ticker: string): Promise<number | null> {
   try {
@@ -303,7 +226,7 @@ export function useComprehensiveFundamentals(ticker: string | undefined) {
   // Fetch enhanced fundamentals from edge function
   const { data: fundamentals, isLoading: fundamentalsLoading } = useQuery({
     queryKey: ['comprehensive-fundamentals', ticker],
-    queryFn: () => fetchEnhancedFundamentals(ticker!),
+    queryFn: () => ticker ? fetchEnhancedFundamentals(ticker) : Promise.resolve(null),
     staleTime: 60 * 60 * 1000, // 1 hour
     enabled: !!ticker,
   });
@@ -314,28 +237,24 @@ export function useComprehensiveFundamentals(ticker: string | undefined) {
   // Fetch earnings prediction
   const { data: prediction } = useQuery({
     queryKey: ['earnings-prediction', ticker],
-    queryFn: () => fetchEarningsPrediction(ticker!),
+    queryFn: () => ticker ? fetchEarningsPrediction(ticker) : Promise.resolve(null),
     staleTime: 60 * 60 * 1000,
     enabled: !!ticker,
   });
   
-  // Fetch performance returns
-  const { data: performanceReturns } = useQuery({
-    queryKey: ['performance-returns', ticker],
-    queryFn: () => fetchPerformanceReturns(ticker!),
-    staleTime: 10 * 60 * 1000,
-    enabled: !!ticker,
-  });
-  
+  // Reuse verified live history, not stale local closes relative to today's date.
+  const { data: returnsSnapshot, isLoading: returnsLoading } = useTickerSnapshot(ticker, 'MAX');
+  const performanceReturns = useMemo(() => calculatePerformanceReturns(returnsSnapshot?.priceBars || []), [returnsSnapshot]);
+
   // Fetch average volume
   const { data: avgVolume } = useQuery({
     queryKey: ['avg-volume', ticker],
-    queryFn: () => fetchAvgVolume(ticker!),
+    queryFn: () => ticker ? fetchAvgVolume(ticker) : Promise.resolve(null),
     staleTime: 10 * 60 * 1000,
     enabled: !!ticker,
   });
   
-  const isLoading = fundamentalsLoading || metricsLoading;
+  const isLoading = fundamentalsLoading || metricsLoading || returnsLoading;
   
   // Consolidate all metrics
   const consolidated = useMemo((): ComprehensiveFundamentals => {
@@ -401,11 +320,11 @@ export function useComprehensiveFundamentals(ticker: string | undefined) {
       currentRatio: ratios?.currentRatio || null,
       
       // Risk (from useAssetMetrics)
-      volatility: assetMetrics?.volatility || null,
-      beta: assetMetrics?.beta || null,
-      sharpeRatio: assetMetrics?.sharpeRatio || null,
-      sortinoRatio: assetMetrics?.sortinoRatio || null,
-      maxDrawdown: assetMetrics?.maxDrawdown || null,
+      volatility: assetMetrics?.volatility ?? null,
+      beta: assetMetrics?.beta ?? null,
+      sharpeRatio: assetMetrics?.sharpeRatio ?? null,
+      sortinoRatio: assetMetrics?.sortinoRatio ?? null,
+      maxDrawdown: assetMetrics?.maxDrawdown ?? null,
       
       // Performance
       returns: performanceReturns || {

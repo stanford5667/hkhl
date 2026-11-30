@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Activity, TrendingUp, TrendingDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ComprehensiveFundamentals } from '@/hooks/useComprehensiveFundamentals';
+import { Button } from '@/components/ui/button';
 
 interface RiskPerformanceCardProps {
   data: ComprehensiveFundamentals;
@@ -96,7 +97,7 @@ export function RiskPerformanceCard({ data, isLoading }: RiskPerformanceCardProp
           />
           <MetricCell 
             label="Max DD" 
-            value={data.maxDrawdown ? -data.maxDrawdown : null} 
+            value={data.maxDrawdown === null ? null : -Math.abs(data.maxDrawdown)}
             suffix="%"
             isPositive={false}
           />
@@ -142,11 +143,13 @@ export function RiskPerformanceCard({ data, isLoading }: RiskPerformanceCardProp
               const isNegative = value !== null && value < 0;
               
               return (
-                <button
+                <Button
                   key={period.key}
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setSelectedPeriod(period.key)}
                   className={cn(
-                    "flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-medium transition-colors",
+                    "h-auto flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-medium transition-colors",
                     selectedPeriod === period.key
                       ? "bg-primary text-primary-foreground"
                       : "bg-secondary/50 hover:bg-secondary"
@@ -163,7 +166,7 @@ export function RiskPerformanceCard({ data, isLoading }: RiskPerformanceCardProp
                     </span>
                   )}
                   {value === null && <span className="text-muted-foreground">—</span>}
-                </button>
+                </Button>
               );
             })}
           </div>
