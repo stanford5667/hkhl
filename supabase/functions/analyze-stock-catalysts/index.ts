@@ -143,9 +143,10 @@ Return exactly 5 catalysts ranked by impact score.`;
     if (!response.ok) {
       const errorText = await response.text();
       console.error(`Perplexity API error: ${response.status} - ${errorText}`);
+      // Upstream outage/quota: report "unavailable" instead of a 500 so the page keeps working
       return new Response(
-        JSON.stringify({ error: 'Failed to fetch catalyst data' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({ ticker, companyName: ticker, catalysts: [], lastUpdated: new Date().toISOString(), unavailable: true, upstreamStatus: response.status }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 

@@ -221,7 +221,7 @@ export function KeyCatalystsSection({ ticker }: KeyCatalystsSectionProps) {
 
       {catalysts.length === 0 ? (
         <p className="text-[10px] text-muted-foreground text-center py-4">
-          No catalysts found for {ticker}.
+          {data?.unavailable ? 'Catalyst analysis is temporarily unavailable.' : `No catalysts found for ${ticker}.`}
         </p>
       ) : (
         <div className="space-y-2">

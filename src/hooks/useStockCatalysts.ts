@@ -19,6 +19,7 @@ export interface CatalystResponse {
   companyName: string;
   catalysts: Catalyst[];
   lastUpdated: string;
+  unavailable?: boolean;
 }
 
 export function useStockCatalysts(ticker: string) {
