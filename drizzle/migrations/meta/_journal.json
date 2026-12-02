@@ -43,6 +43,13 @@
       "when": 1796192260498,
       "tag": "0005_trade_rules_timestamp",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796193306018,
+      "tag": "0006_trade_alerts_journal",
+      "breakpoints": true
     }
   ]
 }

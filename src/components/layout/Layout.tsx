@@ -61,7 +61,7 @@ export function Layout({ children }: LayoutProps) {
   // Keyboard shortcut for search (Cmd+K / Ctrl+K)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k' && !window.location.pathname.startsWith('/stock/')) {
         e.preventDefault();
         setSearchOpen(true);
       }

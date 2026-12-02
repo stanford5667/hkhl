@@ -1,4 +1,9 @@
 # Roadmap
+## Decide phase 3
+- [x] Atomic owner-only alerts/journal save; Buy 4, Watch 2, Pass cancellation; journal close and reload verified
+- [x] Daily 22:15 UTC weekday checker; fixture and live Dec 1 bars, one notification and duplicate prevention verified; email skipped (no verified Loops alert template)
+- [x] Audited SPY/SMH/VIX strip, INTC/AMD/SPY shared-builder comparison, picker and keyboard command bar
+- [x] 100 stock regression tests; signed-in 1440px/390px saves, audits, commands and all goals checked; full suite has 6 unrelated failures and 1 empty test suite
 ## Decide phase 1
 - [x] Restore earnings dates with unknown-provider provenance
 - [x] Plain/Pro labels and compact chart/answer/decision layout
@@ -12,7 +17,7 @@
 - Investor Policy Statement editor replacing default 10%/25% limits ("Set your own" links to the investment plan for now)
 - Edge check on every Trading Lab study result (trade questions already use it)
 - Question-card layout on Financials, News and Filings tabs
-- "Compare with a peer" side by side (links to the screener for now)
+- "Compare with a peer" for non-trade goals (trade comparison completed)
 - Explainers beyond worst drop, volatility, beta and P/E
 - ETF/crypto decision flows
 - Prompt to backfill share counts on existing portfolio rows

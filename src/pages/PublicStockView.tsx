@@ -28,7 +28,10 @@ const IntegratedResearchView = lazy(() => import('@/components/research').then(m
 // ALAOverviewTab is the default tab — eagerly import for faster initial render
 import { ALAOverviewTab } from '@/components/research';
 import { DecisionOverview } from '@/components/research/decision/DecisionOverview';
-import { DecisionHeaderControls } from '@/components/research/decision/DecisionHeaderControls';
+import { StockCommandBar, stockCommand } from '@/components/research/decision/StockCommandBar';
+import { MarketStrip } from '@/components/research/decision/MarketStrip';
+import { ExperienceLevelToggle } from '@/components/education/ExperienceLevelToggle';
+import { NotificationBell } from '@/components/community/NotificationBell';
 import { useExperienceLevel } from '@/hooks/useExperienceLevel';
 import { useStockGoal } from '@/hooks/useStockDecision';
 import { GOALS } from '@/lib/decision/goals';
@@ -582,7 +585,7 @@ export default function PublicStockView() {
       activeTab={activeTab}
       onTabChange={setActiveTab}
       tabs={isStock ? stockTabs : assetTabs}
-      headerCenter={isStock && activeTab === 'overview' ? <DecisionHeaderControls goal={stockGoal} onGoal={setStockGoal} holds={holdsStock} level={stockLevel} onLevel={setStockLevel} /> : undefined}
+      headerCenter={isStock ? <div className="flex flex-wrap items-center justify-end gap-2"><MarketStrip sector={details?.sector} pro={stockLevel === 'pro'} /><ExperienceLevelToggle stock value={stockLevel} onChange={setStockLevel} />{stockGoal === 'trade' && <Button variant="outline" size="sm" onClick={() => { setActiveTab('overview'); setTimeout(() => stockCommand('compare'), 150); }}>Compare</Button>}<StockCommandBar onGoal={setStockGoal} onLevel={setStockLevel} holds={holdsStock} onDecide={() => setActiveTab('overview')} /><NotificationBell /></div> : undefined}
       onBack={() => navigate(-1)}
       quoteSource={isStock ? `Polygon.io · ${quote?.timestamp && Number.isFinite(quote.timestamp) ? new Date(quote.timestamp).toISOString() : 'time not supplied'}` : undefined}
       price={quote?.price}

@@ -10,8 +10,8 @@ import { StepHeading } from './StepHeading';
 
 export interface Notes { bull_case: string; bear_case: string; sell_condition: string }
 
-export function SummaryStep({ goal, ticker, crumb, title, questions, reviewed, disagree, choice, onChoose, onGo, onSave, saving, onBack, backLabel, autoFocus, inline = false, pro = false, onSetup }: {
-  inline?: boolean; pro?: boolean; onSetup?: () => void;
+export function SummaryStep({ goal, ticker, crumb, title, questions, reviewed, disagree, choice, onChoose, onGo, onSave, saving, onBack, backLabel, autoFocus, inline = false, pro = false, onSetup, saveLabel, alertLine, saveBlocked }: {
+  inline?: boolean; pro?: boolean; onSetup?: () => void; saveLabel?: string; alertLine?: string; saveBlocked?: boolean;
   goal: Goal; ticker: string; crumb: string[]; title: string; questions: QuestionView[]; reviewed: string[]; disagree: string | null; choice: string | null;
   onChoose: (c: string) => void; onGo: (id: string) => void; onSave: (notes: Notes) => void; saving: boolean; onBack: () => void; backLabel: string | null; autoFocus: boolean;
 }) {
@@ -56,10 +56,11 @@ export function SummaryStep({ goal, ticker, crumb, title, questions, reviewed, d
       {goal !== 'trade' && <p className="mt-3 text-xs text-muted-foreground">Limits are defaults (10% per stock, 25% per sector). <Link to="/investment-plan" className="text-cta hover:underline">Set your own</Link></p>}
       <div className={cn("flex items-center justify-between gap-3 pt-3 pb-1", !inline && "sticky bottom-0 z-10 mt-auto border-t border-border bg-card md:border-t-0", inline && "order-last")}>
         {!inline && backLabel ? <Button variant="outline" type="button" onClick={onBack} className={cn(OUTLINE, 'max-w-[40%] truncate')}>← {backLabel}</Button> : onSetup ? <Button variant="link" className="p-0 text-xs" onClick={onSetup}>Edit setup</Button> : <span />}
-        <Button type="button" disabled={!chosen || saving} onClick={() => onSave(notes)} className={PRIMARY} variant="default">
-          {saving ? 'Saving…' : chosen ? `Save: ${chosen.label}` : 'Choose one above'}
+        <Button type="button" disabled={!chosen || saving || saveBlocked} onClick={() => onSave(notes)} className={cn(PRIMARY, "h-auto min-h-10 max-w-[75%] whitespace-normal text-center")} variant="default">
+          {saving ? 'Saving…' : chosen ? saveLabel ?? `Save: ${chosen.label}` : 'Choose one above'}
         </Button>
       </div>
+      {alertLine && <p className="mt-2 text-xs text-muted-foreground">{alertLine}</p>}
     </div>
   );
 }

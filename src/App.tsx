@@ -80,6 +80,7 @@ const ManagementFee = lazy(() => import('./pages/ManagementFee'));
 const SmsConsent = lazy(() => import('./pages/SmsConsent'));
 const SimTrading = lazy(() => import('./pages/SimTrading'));
 const MyResearch = lazy(() => import('./pages/MyResearch'));
+const Journal = lazy(() => import('./pages/Journal'));
 const OptionsAnalyzerPage = lazy(() => import('./pages/OptionsAnalyzer'));
 const SmartMoney = lazy(() => import('./pages/SmartMoney'));
 const EliteOnboarding = lazy(() => import('./pages/EliteOnboarding'));
@@ -204,6 +205,7 @@ const App = () => {
                               <Route path="/sms-consent" element={<SmsConsent />} />
                               <Route path="/sim-trading" element={<SimTrading />} />
                               <Route path="/my-research" element={<MyResearch />} />
+                              <Route path="/journal" element={<Journal />} />
                               <Route path="/options-analyzer" element={<OptionsAnalyzerPage />} />
                               <Route path="/elite-onboarding" element={<EliteGuard><EliteOnboarding /></EliteGuard>} />
                               <Route path="/elite-dashboard" element={<EliteGuard><EliteDashboard /></EliteGuard>} />

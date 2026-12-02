@@ -12,8 +12,7 @@ import { AuthGateDialog } from '@/components/auth/AuthGateDialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { scoreFactor, ownHistoryAveragePe } from '@/lib/evaluation/scoreFactors';
 import { buildQuestions, evidenceDisagrees, type QuestionContext } from '@/lib/decision/questionSets';
-import { dropStudy, drawdownPath, lastMonths, similarSetupStudy } from '@/lib/decision/priceStats';
-import { edgeCheckAll } from '@/lib/decision/edgeCheck';
+import { drawdownPath, lastMonths } from '@/lib/decision/priceStats';
 import { STEP_TITLE, recheckDate, type Goal } from '@/lib/decision/goals';
 import { reviewedCount } from '@/lib/decision/flow';
 import { shortDate, usd } from '@/lib/decision/format';
@@ -32,6 +31,10 @@ import { buildTradePlan, type TradeRules } from '@/lib/decision/tradePlan';
 import { pastDropsQuestion } from '@/lib/decision/tradeAnswers';
 import { TradePlanBox } from './TradePlanBox';
 import { PastDropsPanel } from './PastDropsPanel';
+import { TradeRecordBox } from './TradeRecordBox';
+import { TradeComparison } from './TradeComparison';
+import { tradeStudies } from '@/lib/decision/tradeContext';
+import { useMarketStrip } from '@/hooks/useMarketStrip';
 
 interface Props {
   level: ExperienceLevel;
@@ -90,6 +93,8 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
   const save = useSaveDecision(ticker);
   const saveGuesses = useSaveGuesses(ticker);
   const storedPlan = useTradePlan(ticker, goal === 'trade');
+  const market = useMarketStrip(sector);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
   const [pastAudit, setPastAudit] = useState(false);
@@ -101,12 +106,7 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
   const computedAt = useMemo(() => new Date().toISOString(), [bars, metrics, amount, limit, setup.accountSize, decision.data, earnings.data, fitQ.fit, setup.tradeRules, storedPlan.edited]);
   const tradePlan = useMemo(() => buildTradePlan(bars, setup.accountSize, setup.tradeRules, storedPlan.edited, computedAt, setup.settingsUpdatedAt, storedPlan.edited?.updated_at), [bars, setup.accountSize, setup.tradeRules, storedPlan.edited, computedAt, setup.settingsUpdatedAt]);
 
-  const studies = useMemo(() => {
-    if (bars.length < 260) return { habit: null, setup: null };
-    const drop = dropStudy(bars), setup = similarSetupStudy(bars);
-    const [eh, es] = edgeCheckAll([drop, setup]);
-    return { habit: { edge: eh, counts: drop, n: drop.n }, setup: { edge: es, counts: setup, n: setup.n, todayGap: setup.todayGap } };
-  }, [bars]);
+  const studies = useMemo(() => tradeStudies(bars), [bars]);
 
   const heldWeight = useMemo(() => {
     if (!holding?.shares || !livePrice) return null;
@@ -126,9 +126,11 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
     nextEarnings: earnings.data?.report_date ?? null, earningsAudit: { source: earnings.data?.data_source ?? null, fetchedAt: earnings.data?.source_fetched_at ?? null, confirmed: earnings.data?.date_confirmed ?? null }, habit: studies.habit, setup: studies.setup,
   };
   const questions = buildQuestions(goal, ctx);
+  const withTrend = questions[0]?.status === 'good' ? true : questions[0]?.status === 'bad' ? false : null;
   const { state, dispatch } = useDecisionFlow(ticker, goal, questions.map(q => q.id));
   const qIndex = Math.max(0, questions.findIndex(q => q.id === selectedId));
   const q = questions[qIndex];
+  useEffect(() => { const handler = (e: Event) => { const action = (e as CustomEvent).detail; if (action === 'audit') { setPastAudit(false); setAuditOpen(true); } if (action === 'compare' && goal === 'trade') setCompareOpen(true); if (action === 'reset' && goal === 'trade' && tradePlan.suggested) storedPlan.change(tradePlan.suggested); if (action === 'rules' && goal !== 'trade') setEditing(true); }; window.addEventListener('stock-command', handler); return () => window.removeEventListener('stock-command', handler); }, [goal, tradePlan.suggested, storedPlan.change]);
   const pastQuestion = goal === 'trade' ? pastDropsQuestion(ctx) : null;
   const auditQuestion = pastAudit && pastQuestion ? pastQuestion : q;
   const auditQuestions = pastQuestion ? [...questions, pastQuestion] : questions;
@@ -154,7 +156,7 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
       const row = await save.mutateAsync({
         goal, decision: state.choice ?? 'watch', amount: amount || 1000, limit, price: livePrice, nextEarnings: earnings.data?.report_date ?? null, notes,
         reasons: questions.map(q => ({ id: q.id, question: q.title, short: q.short, status: q.status, reviewed: state.reviewed.includes(q.id) })),
-        ...(goal === 'trade' && tradePlan.prices ? { tradePlan: { ...tradePlan.prices, shares: tradePlan.shares } } : {}),
+        ...(goal === 'trade' && tradePlan.prices ? { tradePlan: { ...tradePlan.prices, shares: tradePlan.shares }, withTrend } : {}),
       });
       dispatch({ type: 'saved', id: row.id });
       setDecisionEditing(false);
@@ -175,13 +177,16 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
           onEdit={() => setDecisionEditing(true)} autoFocus={false} /><Button variant="link" className="h-auto p-0 text-xs" onClick={() => setEditing(true)}>Edit setup</Button></>
       : <SummaryStep inline pro={level === 'pro'} goal={goal} ticker={ticker} crumb={crumb} title={`Your call on ${ticker}`} questions={questions} reviewed={state.reviewed} disagree={disagree} choice={state.choice}
           onChoose={c => { setDecisionEditing(true); dispatch({ type: 'choose', choice: c }); }} onGo={go} onSave={onSave} saving={save.isPending}
+          saveLabel={goal !== 'trade' ? undefined : state.choice === 'take' || state.choice === 'buy' ? 'Save plan & set 4 alerts' : state.choice === 'watch' ? tradePlan.prices ? `Watch & alert me at ${usd(tradePlan.prices.entry, 2)}` : 'Watch & set alerts' : 'Save decision'}
+          saveBlocked={goal === 'trade' && state.choice !== 'pass' && (!tradePlan.prices || !!storedPlan.error || storedPlan.loading || ((state.choice === 'take' || state.choice === 'buy') && (!tradePlan.shares || tradePlan.shares < 1)))}
+          alertLine={goal !== 'trade' ? undefined : state.choice === 'pass' ? 'Saving replaces your active alerts for this ticker.' : !tradePlan.prices ? '— · Not available yet' : `${state.choice === 'take' || state.choice === 'buy' ? `Alerts when it reaches ${usd(tradePlan.prices.entry,2)} (buy), ${usd(tradePlan.prices.stop,2)} (sell-if), ${usd(tradePlan.prices.target,2)} (take profit), and when the price starts rising` : `Alerts at ${usd(tradePlan.prices.entry,2)} (buy) and when the price starts rising`}${(state.choice === 'take' || state.choice === 'buy') && !tradePlan.shares ? '. Add account size to save Buy.' : ''}`}
           onBack={() => {}} backLabel={null} autoFocus={false} onSetup={() => setEditing(true)} />}
   </div>;
 
   const since = holding?.since ?? decision.data?.created_at?.slice(0, 10) ?? null;
   const planBox = goal === 'trade' ? storedPlan.loading ? <Skeleton className="h-48" /> : <TradePlanBox plan={tradePlan} rules={setup.tradeRules} account={setup.accountSize} level={level} trend={questions[0]} earnings={ctx.nextEarnings}
     onChange={storedPlan.change} onReset={() => { if (tradePlan.suggested) storedPlan.change(tradePlan.suggested); }} onRules={setup.onRules}
-    onAccount={() => setEditing(true)} onAudit={() => { go('loss'); setAuditOpen(true); }} saving={storedPlan.saving} error={storedPlan.error} /> : null;
+    onAccount={() => setEditing(true)} onAudit={() => { go('loss'); setAuditOpen(true); }} saving={storedPlan.saving} error={storedPlan.error}><TradeRecordBox ticker={ticker} withTrend={withTrend} pro={level === 'pro'} /></TradePlanBox> : null;
   return (
     <div ref={overviewRef} className="mx-auto max-w-[1200px] space-y-4">
       {goal === 'hold' && since && (
@@ -218,6 +223,7 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
           {goal !== 'trade' && <div className="order-4 shrink-0">{decisionArea}</div>}
         </section>
       </div>
+      {goal === 'trade' && !resolved.barsLoading && <TradeComparison ctx={ctx} sector={peerSector} open={compareOpen} onOpenChange={setCompareOpen} />}
       <Dialog open={editing} onOpenChange={setEditing}><DialogContent className="max-h-[90dvh] max-w-[720px] overflow-y-auto">
         <DialogTitle className="sr-only">Edit setup</DialogTitle><DialogDescription className="sr-only">Goal, amount, drop limit and account size</DialogDescription>
         <SetupPanel ticker={ticker} goal={goal} holds={setup.holds} amount={amount} limit={limit} accountSize={setup.accountSize} onChange={setup.onSetup} onGoal={g => { if (g !== goal) setup.setGoal(g); }} onDone={() => setEditing(false)} />
@@ -226,7 +232,7 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
         <SheetTitle className="sr-only">Check the math</SheetTitle><SheetDescription className="sr-only">Inputs, calculations, sources and timestamps for this answer</SheetDescription>
         {auditQuestion && <AuditView ticker={ticker} q={auditQuestion} questions={auditQuestions} onAnswer={go} onClose={() => setAuditOpen(false)} onAuth={() => { setAuditOpen(false); setAuthOpen(true); }} />}
       </SheetContent></Sheet>}
-      <SourcesTable questions={auditQuestions} extra={[...(quoteInputs ?? []), ...(['return_3m', 'return_1y', 'sma50'] as const).flatMap(id => metrics[id].auditSteps ?? []), { label: 'Chart candles and volume', value: `${bars.length} daily bars`, kind: 'provider', source: 'Polygon.io', asOf: bars[bars.length - 1]?.date }]} />
+      <SourcesTable questions={auditQuestions} extra={[...market.sources, ...(quoteInputs ?? []), ...(['return_3m', 'return_1y', 'sma50'] as const).flatMap(id => metrics[id].auditSteps ?? []), { label: 'Chart candles and volume', value: `${bars.length} daily bars`, kind: 'provider', source: 'Polygon.io', asOf: bars[bars.length - 1]?.date }]} />
       <p className="text-right text-xs text-muted-foreground">Your call. We show the evidence and your rules; we don't recommend.</p>
       <AuthGateDialog open={authOpen} onOpenChange={setAuthOpen} title="Sign in to save your decision" />
     </div>

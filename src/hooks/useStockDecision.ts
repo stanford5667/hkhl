@@ -126,6 +126,7 @@ export interface DecisionInput {
   amount: number; limit: number; price: number | null; nextEarnings: string | null;
   notes?: { bull_case: string; bear_case: string; sell_condition: string };
   tradePlan?: TradePrices & { shares: number | null };
+  withTrend?: boolean | null;
 }
 
 export function useSaveDecision(ticker: string) {
@@ -140,12 +141,12 @@ export function useSaveDecision(ticker: string) {
         price_at_decision: i.price, recheck_at: recheckDate(i.nextEarnings),
         target_type: i.goal === 'hold' || i.decision === 'buy' || i.decision === 'take' ? 'portfolio' : 'watchlist',
         bull_case: clean(i.notes?.bull_case), bear_case: clean(i.notes?.bear_case), sell_condition: clean(i.notes?.sell_condition),
-        ...(i.goal === 'trade' && i.tradePlan ? { trade_entry: i.tradePlan.entry, trade_stop: i.tradePlan.stop, trade_target: i.tradePlan.target, trade_shares: i.tradePlan.shares } : {}),
+        ...(i.goal === 'trade' && i.tradePlan ? { trade_entry: i.tradePlan.entry, trade_stop: i.tradePlan.stop, trade_target: i.tradePlan.target, trade_shares: i.tradePlan.shares, trade_with_trend: i.withTrend ?? null } : {}),
       }).select().single();
       if (error) throw error;
       return data;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['ticker-thesis', user?.id, ticker] }),
+    onSuccess: async () => { await Promise.all([qc.invalidateQueries({ queryKey: ['ticker-thesis', user?.id, ticker] }), qc.invalidateQueries({ queryKey: ['price-alerts', user?.id, ticker] }), qc.invalidateQueries({ queryKey: ['trade-journal', user?.id] })]); },
   });
 }
 

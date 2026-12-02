@@ -4395,6 +4395,54 @@ export type Database = {
         }
         Relationships: []
       }
+      price_alerts: {
+        Row: {
+          created_at: string
+          decision_id: string | null
+          id: string
+          kind: string
+          price: number | null
+          status: string
+          ticker: string
+          trigger_close: number | null
+          triggered_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decision_id?: string | null
+          id?: string
+          kind: string
+          price?: number | null
+          status?: string
+          ticker: string
+          trigger_close?: number | null
+          triggered_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          decision_id?: string | null
+          id?: string
+          kind?: string
+          price?: number | null
+          status?: string
+          ticker?: string
+          trigger_close?: number | null
+          triggered_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "price_alerts_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "ticker_theses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       probability_screen_cache: {
         Row: {
           cache_key: string
@@ -6915,6 +6963,7 @@ export type Database = {
           trade_shares: number | null
           trade_stop: number | null
           trade_target: number | null
+          trade_with_trend: boolean | null
           updated_at: string
           user_id: string
           watchlist_id: string | null
@@ -6941,6 +6990,7 @@ export type Database = {
           trade_shares?: number | null
           trade_stop?: number | null
           trade_target?: number | null
+          trade_with_trend?: boolean | null
           updated_at?: string
           user_id: string
           watchlist_id?: string | null
@@ -6966,6 +7016,7 @@ export type Database = {
           trade_shares?: number | null
           trade_stop?: number | null
           trade_target?: number | null
+          trade_with_trend?: boolean | null
           updated_at?: string
           user_id?: string
           watchlist_id?: string | null
@@ -7238,6 +7289,63 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: []
+      }
+      trade_journal: {
+        Row: {
+          decision_id: string | null
+          entry: number
+          exit_price: number | null
+          exited_at: string | null
+          id: string
+          note: string | null
+          opened_at: string
+          shares: number
+          stop: number
+          target: number
+          ticker: string
+          user_id: string
+          with_trend: boolean | null
+        }
+        ComputedFields: never
+        Insert: {
+          decision_id?: string | null
+          entry: number
+          exit_price?: number | null
+          exited_at?: string | null
+          id?: string
+          note?: string | null
+          opened_at?: string
+          shares: number
+          stop: number
+          target: number
+          ticker: string
+          user_id: string
+          with_trend?: boolean | null
+        }
+        Update: {
+          decision_id?: string | null
+          entry?: number
+          exit_price?: number | null
+          exited_at?: string | null
+          id?: string
+          note?: string | null
+          opened_at?: string
+          shares?: number
+          stop?: number
+          target?: number
+          ticker?: string
+          user_id?: string
+          with_trend?: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trade_journal_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: true
+            referencedRelation: "ticker_theses"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       trade_plans: {
         Row: {
@@ -8265,6 +8373,16 @@ export type Database = {
           source_type: string
           source_url: string
         }[]
+      }
+      trigger_price_alert: {
+        Args: {
+          p_at: string
+          p_audit: Json
+          p_close: number
+          p_id: string
+          p_message: string
+        }
+        Returns: boolean
       }
       update_affiliate_earnings: {
         Args: { aff_id: string; earning_amount: number }

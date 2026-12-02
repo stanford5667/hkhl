@@ -11,6 +11,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { MathDialog } from '@/components/research/decision/MathDialog';
+import type { Audit } from '@/lib/decision/provenance';
 
 interface Notification {
   id: string;
@@ -19,12 +21,14 @@ interface Notification {
   message: string;
   is_read: boolean;
   created_at: string;
+  metadata?: { ticker?: string; audit?: Audit };
 }
 
 export function NotificationBell() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
+  const [audit, setAudit] = useState<{ ticker: string; audit: Audit } | null>(null);
   const { user } = useAuth();
 
   useEffect(() => {
@@ -77,12 +81,13 @@ export function NotificationBell() {
   if (!user) return null;
 
   return (
+    <>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative">
+        <Button variant="ghost" size="icon" className="relative" aria-label={`Notifications · ${unreadCount} unread`}>
           <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] flex items-center justify-center font-medium">
+            <span className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-destructive text-destructive-foreground text-xs flex items-center justify-center font-medium">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
@@ -92,9 +97,7 @@ export function NotificationBell() {
         <div className="flex items-center justify-between px-4 py-3 border-b">
           <h4 className="font-semibold text-sm">Notifications</h4>
           {unreadCount > 0 && (
-            <button onClick={markAllRead} className="text-xs text-primary hover:underline">
-              Mark all read
-            </button>
+            <Button variant="link" onClick={markAllRead} className="h-auto p-0 text-xs">Mark all read</Button>
           )}
         </div>
         <ScrollArea className="max-h-[300px]">
@@ -111,6 +114,7 @@ export function NotificationBell() {
               >
                 <p className="text-sm font-medium">{n.title}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">{n.message}</p>
+                {n.type === 'price_alert' && n.metadata?.audit && <Button variant="link" className="h-auto p-0 text-xs" onClick={() => { if (!n.metadata?.audit) return; setOpen(false); setAudit({ ticker: n.metadata.ticker ?? 'ALERT', audit: n.metadata.audit }); }}>Check the math ▸</Button>}
                 <p className="text-xs text-muted-foreground mt-1">
                   {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
                 </p>
@@ -120,5 +124,7 @@ export function NotificationBell() {
         </ScrollArea>
       </PopoverContent>
     </Popover>
+    <MathDialog ticker={audit?.ticker ?? 'ALERT'} title="Alert trigger" audit={audit?.audit ?? null} onClose={() => setAudit(null)} />
+    </>
   );
 }

@@ -56,7 +56,7 @@ export function CommandDialog({ open, onOpenChange }: CommandDialogProps) {
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+      if (e.key === "k" && (e.metaKey || e.ctrlKey) && !window.location.pathname.startsWith("/stock/")) {
         e.preventDefault();
         onOpenChange(!open);
       }

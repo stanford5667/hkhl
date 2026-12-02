@@ -32,3 +32,8 @@
 - Decide uses one selected answer and inline summary/saved controls; reuse the flow reducer for reviewed questions and persisted choices so layout changes do not alter saved records.
 - Trade-only plan defaults, sizing, weekday holding dates and audits use the pure `tradePlan` module; editable prices persist separately from immutable saved decisions so later edits never rewrite a saved decision.
 - Past-drop results use the same distance condition as `similarSetupStudy`, with a distinct 20-session sample and daily-low stop touches; daily bars cannot establish intraday stop/target ordering.
+
+- Trade decision inserts atomically replace active alerts and open Buy journal records through one database trigger; partial saves must never leave a decision without its alerts.
+- Alert checks share pure daily-range/SMA-cross math and atomically create existing in-app notifications; daily bars show touches, never claimed execution prices.
+- Trade comparisons use shared question builders and default plans for every row with identical user rules; journal R uses immutable saved entry/stop, not later plan edits.
+- Stock keyboard commands own Cmd/Ctrl+K on stock routes so the global search does not open over the stock command dialog.

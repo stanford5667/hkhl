@@ -9,12 +9,14 @@ import { tradePercent, validPrices, validRules, type TradePlanResult, type Trade
 import { tradeRuleResults } from '@/lib/decision/tradeAnswers';
 import { pct, usd } from '@/lib/decision/format';
 import { toast } from 'sonner';
+import type { ReactNode } from 'react';
 const NA = '— · Not available yet';
-export function TradePlanBox({ plan: p, rules, account, level, trend, earnings, onChange, onReset, onRules, onAccount, onAudit, saving, error }: {
+export function TradePlanBox({ plan: p, rules, account, level, trend, earnings, onChange, onReset, onRules, onAccount, onAudit, saving, error, children }: {
   plan: TradePlanResult; rules: TradeRules; account: number | null; level: ExperienceLevel; trend: QuestionView; earnings: string | null;
-  onChange: (p: TradePrices) => void; onReset: () => void; onRules: (r: TradeRules) => Promise<void>; onAccount: () => void; onAudit: () => void; saving: boolean; error: boolean;
+  onChange: (p: TradePrices) => void; onReset: () => void; onRules: (r: TradeRules) => Promise<void>; onAccount: () => void; onAudit: () => void; saving: boolean; error: boolean; children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false), [draft, setDraft] = useState(rules), [busy, setBusy] = useState(false);
+  useEffect(() => { const handler = (e: Event) => { if ((e as CustomEvent).detail === 'rules') { setDraft(rules); setOpen(true); } }; window.addEventListener('stock-command', handler); return () => window.removeEventListener('stock-command', handler); }, [rules]);
   const [prices, setPrices] = useState({ entry: '', stop: '', target: '' });
   useEffect(() => { if (p.prices) setPrices({ entry: p.prices.entry.toFixed(2), stop: p.prices.stop.toFixed(2), target: p.prices.target.toFixed(2) }); }, [p.prices?.entry, p.prices?.stop, p.prices?.target]);
   const words = (plain: string, pro: string) => L({ level }, plain, pro);
@@ -48,6 +50,7 @@ export function TradePlanBox({ plan: p, rules, account, level, trend, earnings, 
     </>}
     {!account && <Button variant="link" className="h-auto whitespace-normal p-0 text-left text-xs" onClick={onAccount}>Add your account size to see this as % of your account</Button>}
     <div className="space-y-2"><h4 className="font-semibold">Your rules</h4>{check.rows.map(r => <p key={r.label}><strong>{r.status === 'Pass' ? '✓ Pass' : r.status === 'Capped' ? '! Capped' : r.status === 'Fails' ? '✕ Fails' : '—'}</strong> · {r.text}</p>)}</div>
+    {children}
     <p className="text-muted-foreground">Sell date skips weekends; a US market holiday calendar is not available yet. Sell-if prices do not guarantee a fill.</p>
     <div className="flex flex-wrap items-center justify-between gap-2"><Button variant="link" className="h-auto p-0 text-xs" disabled={!p.suggested} onClick={onReset}>Reset to suggested plan</Button><Button variant="outline" size="sm" className="text-xs" onClick={onAudit}>Check the math ▸</Button></div>
     <p className="text-muted-foreground">Calculated · Polygon.io daily bars + Your settings · through {p.audit.steps.find(s => s.label === 'Latest close')?.asOf ?? '—'} · {saving ? 'Saving…' : 'Changes save when signed in'}</p>
