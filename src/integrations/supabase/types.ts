@@ -6911,6 +6911,10 @@ export type Database = {
           sell_condition: string | null
           target_type: string
           ticker: string
+          trade_entry: number | null
+          trade_shares: number | null
+          trade_stop: number | null
+          trade_target: number | null
           updated_at: string
           user_id: string
           watchlist_id: string | null
@@ -6933,6 +6937,10 @@ export type Database = {
           sell_condition?: string | null
           target_type?: string
           ticker: string
+          trade_entry?: number | null
+          trade_shares?: number | null
+          trade_stop?: number | null
+          trade_target?: number | null
           updated_at?: string
           user_id: string
           watchlist_id?: string | null
@@ -6954,6 +6962,10 @@ export type Database = {
           sell_condition?: string | null
           target_type?: string
           ticker?: string
+          trade_entry?: number | null
+          trade_shares?: number | null
+          trade_stop?: number | null
+          trade_target?: number | null
           updated_at?: string
           user_id?: string
           watchlist_id?: string | null
@@ -7227,6 +7239,40 @@ export type Database = {
         }
         Relationships: []
       }
+      trade_plans: {
+        Row: {
+          created_at: string
+          entry: number
+          id: string
+          stop: number
+          target: number
+          ticker: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          entry: number
+          id?: string
+          stop: number
+          target: number
+          ticker: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          entry?: number
+          id?: string
+          stop?: number
+          target?: number
+          ticker?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       universe_probability_scores: {
         Row: {
           avg_gain: number | null
@@ -7376,8 +7422,14 @@ export type Database = {
         Row: {
           account_size_usd: number | null
           drop_limit_pct: number | null
+          hold_days: number | null
+          max_position_pct: number | null
+          risk_per_trade_pct: number | null
+          rule_no_earnings_in_hold: boolean | null
+          rule_with_trend: boolean | null
           setup_amount_usd: number | null
           stock_goal: string | null
+          trade_rules_updated_at: string | null
           updated_at: string
           user_id: string
         }
@@ -7385,16 +7437,28 @@ export type Database = {
         Insert: {
           account_size_usd?: number | null
           drop_limit_pct?: number | null
+          hold_days?: number | null
+          max_position_pct?: number | null
+          risk_per_trade_pct?: number | null
+          rule_no_earnings_in_hold?: boolean | null
+          rule_with_trend?: boolean | null
           setup_amount_usd?: number | null
           stock_goal?: string | null
+          trade_rules_updated_at?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
           account_size_usd?: number | null
           drop_limit_pct?: number | null
+          hold_days?: number | null
+          max_position_pct?: number | null
+          risk_per_trade_pct?: number | null
+          rule_no_earnings_in_hold?: boolean | null
+          rule_with_trend?: boolean | null
           setup_amount_usd?: number | null
           stock_goal?: string | null
+          trade_rules_updated_at?: string | null
           updated_at?: string
           user_id?: string
         }

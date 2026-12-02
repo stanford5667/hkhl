@@ -27,6 +27,11 @@ import { AuditView, SourcesTable } from './AuditView';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { CARD, CHIP, SELECTED, UNSELECTED } from './ui';
+import { useTradePlan } from '@/hooks/useTradePlan';
+import { buildTradePlan, type TradeRules } from '@/lib/decision/tradePlan';
+import { pastDropsQuestion } from '@/lib/decision/tradeAnswers';
+import { TradePlanBox } from './TradePlanBox';
+import { PastDropsPanel } from './PastDropsPanel';
 
 interface Props {
   level: ExperienceLevel;
@@ -46,6 +51,8 @@ export function DecisionOverview(props: Props) {
     return <div className="mx-auto max-w-[1200px] space-y-4"><Skeleton className="h-[340px] rounded-2xl" /><Skeleton className="h-[560px] rounded-2xl" /></div>;
   }
   const setup = {
+    tradeRules: prefs.tradeRules,
+    onRules: async (r: TradeRules) => { await prefs.save({ risk_per_trade_pct: r.riskPct, max_position_pct: r.maxPositionPct, hold_days: r.holdDays, rule_with_trend: r.withTrend, rule_no_earnings_in_hold: r.noEarnings, trade_rules_updated_at: new Date().toISOString() }); },
     accountSize: prefs.accountSize, settingsUpdatedAt: prefs.updatedAt, amountDefault: amount == null && prefs.amountDefault, limitDefault: limit == null && prefs.limitDefault,
     amount: amount ?? prefs.amount, limit: limit ?? prefs.limit, editing, setEditing, setGoal, holds,
     onSetup: (p: { amount?: number; limit?: number; accountSize?: number | null }) => {
@@ -58,6 +65,7 @@ export function DecisionOverview(props: Props) {
 }
 
 interface Setup {
+  tradeRules: TradeRules; onRules: (r: TradeRules) => Promise<void>;
   accountSize: number | null; settingsUpdatedAt: string | null; amountDefault: boolean; limitDefault: boolean;
   amount: number; limit: number; editing: boolean; setEditing: (v: boolean) => void; setGoal: (g: Goal) => void; holds: boolean;
   onSetup: (p: { amount?: number; limit?: number; accountSize?: number | null }) => void;
@@ -81,14 +89,17 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
   const earnings = useNextEarnings(ticker);
   const save = useSaveDecision(ticker);
   const saveGuesses = useSaveGuesses(ticker);
+  const storedPlan = useTradePlan(ticker, goal === 'trade');
   const [authOpen, setAuthOpen] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
+  const [pastAudit, setPastAudit] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [decisionEditing, setDecisionEditing] = useState(false);
   const overviewRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const livePrice = bars[bars.length - 1]?.close ?? null;
-  const computedAt = useMemo(() => new Date().toISOString(), [bars, metrics, amount, limit, setup.accountSize, decision.data, earnings.data, fitQ.fit]);
+  const computedAt = useMemo(() => new Date().toISOString(), [bars, metrics, amount, limit, setup.accountSize, decision.data, earnings.data, fitQ.fit, setup.tradeRules, storedPlan.edited]);
+  const tradePlan = useMemo(() => buildTradePlan(bars, setup.accountSize, setup.tradeRules, storedPlan.edited, computedAt, setup.settingsUpdatedAt, storedPlan.edited?.updated_at), [bars, setup.accountSize, setup.tradeRules, storedPlan.edited, computedAt, setup.settingsUpdatedAt]);
 
   const studies = useMemo(() => {
     if (bars.length < 260) return { habit: null, setup: null };
@@ -105,6 +116,7 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
   }, [holding, livePrice, fitQ.fit, fitQ.holdings, ticker]);
 
   const ctx: QuestionContext = {
+    ...(goal === 'trade' ? { tradePlan, tradeRules: setup.tradeRules } : {}),
     ticker, level, amount, limit, metrics, peer, computedAt, accountSize: setup.accountSize, settingsUpdatedAt: setup.settingsUpdatedAt, amountDefault: setup.amountDefault, limitDefault: setup.limitDefault,
     factors: { quality: scoreFactor('quality', peer), valuation: scoreFactor('valuation', peer), growth: scoreFactor('growth', peer) },
     ownPeAvg: ownHistoryAveragePe(peer?.peHistory), bars, drawdown: drawdownPath(lastMonths(bars, 12)), price: livePrice,
@@ -117,12 +129,16 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
   const { state, dispatch } = useDecisionFlow(ticker, goal, questions.map(q => q.id));
   const qIndex = Math.max(0, questions.findIndex(q => q.id === selectedId));
   const q = questions[qIndex];
-  const auditQuestion = q;
+  const pastQuestion = goal === 'trade' ? pastDropsQuestion(ctx) : null;
+  const auditQuestion = pastAudit && pastQuestion ? pastQuestion : q;
+  const auditQuestions = pastQuestion ? [...questions, pastQuestion] : questions;
   useEffect(() => { panelRef.current?.scrollTo({ top: 0 }); }, [q.id]);
   const trendStatus = goal === 'trade' ? questions.find(q => q.id === 'trend')?.status ?? null : null;
   const disagree = goal === 'trade' || goal === 'own' ? evidenceDisagrees(questions, trendStatus ?? longVsTrend(ctx)) : null;
   const go = (id: string | null) => {
     if (!id) return;
+    if (id === 'past-drops') { setPastAudit(true); setAuditOpen(true); return; }
+    setPastAudit(false);
     setSelectedId(id);
     dispatch({ type: 'go', step: id });
   };
@@ -138,6 +154,7 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
       const row = await save.mutateAsync({
         goal, decision: state.choice ?? 'watch', amount: amount || 1000, limit, price: livePrice, nextEarnings: earnings.data?.report_date ?? null, notes,
         reasons: questions.map(q => ({ id: q.id, question: q.title, short: q.short, status: q.status, reviewed: state.reviewed.includes(q.id) })),
+        ...(goal === 'trade' && tradePlan.prices ? { tradePlan: { ...tradePlan.prices, shares: tradePlan.shares } } : {}),
       });
       dispatch({ type: 'saved', id: row.id });
       setDecisionEditing(false);
@@ -147,7 +164,7 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
   const panel = resolved.barsLoading || (peerDependent && ['business', 'price', 'growth', 'reason'].includes(q.id))
     ? <div className="space-y-3" aria-busy="true"><p className="text-sm text-muted-foreground">{resolved.barsLoading ? 'Loading price history…' : 'Gathering sector peers…'}</p><Skeleton className="h-8" /><Skeleton className="h-24" /></div>
     : <QuestionStep inline key={q.id} q={q} index={qIndex} total={questions.length} prevLabel={null} nextLabel="" crumb={crumb} autoFocus={false}
-      onAudit={() => setAuditOpen(true)} onAccount={() => { setEditing(true); setAuditOpen(false); }} accountMissing={!setup.accountSize && q.id === 'loss'}
+      onAudit={() => { setPastAudit(false); setAuditOpen(true); }} onAccount={() => { setEditing(true); setAuditOpen(false); }} accountMissing={!setup.accountSize && q.id === 'loss'}
       onPrev={() => {}} onNext={() => {}} onTab={tab => { setAuditOpen(false); onTab(tab); }}
       learn={goal === 'learn'} guess={state.guesses[q.id]}
       onGuess={i => { dispatch({ type: 'guess', id: q.id, option: i }); void saveGuesses({ ...state.guesses, [q.id]: i }, qIndex); }}
@@ -162,6 +179,9 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
   </div>;
 
   const since = holding?.since ?? decision.data?.created_at?.slice(0, 10) ?? null;
+  const planBox = goal === 'trade' ? storedPlan.loading ? <Skeleton className="h-48" /> : <TradePlanBox plan={tradePlan} rules={setup.tradeRules} account={setup.accountSize} level={level} trend={questions[0]} earnings={ctx.nextEarnings}
+    onChange={storedPlan.change} onReset={() => { if (tradePlan.suggested) storedPlan.change(tradePlan.suggested); }} onRules={setup.onRules}
+    onAccount={() => setEditing(true)} onAudit={() => { go('loss'); setAuditOpen(true); }} saving={storedPlan.saving} error={storedPlan.error} /> : null;
   return (
     <div ref={overviewRef} className="mx-auto max-w-[1200px] space-y-4">
       {goal === 'hold' && since && (
@@ -170,10 +190,12 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
         </p>
       )}
       <div className="grid grid-cols-1 gap-4 lg:h-[calc(100dvh-300px)] lg:min-h-[520px] lg:grid-cols-12 lg:gap-6">
-        <div className="order-3 min-w-0 lg:order-1 lg:col-span-7 lg:min-h-0">
+        <div className={cn('order-3 min-w-0 lg:order-1 lg:col-span-7 lg:min-h-0', goal === 'trade' && 'lg:overflow-y-auto')}>
           {auditOpen && !isMobile && auditQuestion
-            ? <div className={cn(CARD, 'h-full overflow-y-auto')}><AuditView ticker={ticker} q={auditQuestion} questions={questions} onAnswer={go} onClose={() => setAuditOpen(false)} onAuth={() => setAuthOpen(true)} /></div>
-            : <PriceStrip compactLayout bars={bars} goal={goal} since={goal === 'hold' ? since : null} metrics={metrics} dayLow={dayLow} dayHigh={dayHigh} price={livePrice} loading={resolved.barsLoading} error={resolved.barsError} />}
+            ? <div className={cn(CARD, 'h-full overflow-y-auto')}><AuditView ticker={ticker} q={auditQuestion} questions={auditQuestions} onAnswer={go} onClose={() => setAuditOpen(false)} onAuth={() => setAuthOpen(true)} /></div>
+            : <><PriceStrip compactLayout={goal !== 'trade'} bars={bars} goal={goal} since={goal === 'hold' ? since : null} metrics={metrics} dayLow={dayLow} dayHigh={dayHigh} price={livePrice} loading={resolved.barsLoading} error={resolved.barsError}
+                level={level} tradePrices={goal === 'trade' && !storedPlan.loading && !storedPlan.error ? tradePlan.prices : null} floor={tradePlan.floor} onPlanChange={storedPlan.change} />
+              {pastQuestion && !resolved.barsLoading && <PastDropsPanel q={pastQuestion} pro={level === 'pro'} onAudit={() => { setPastAudit(true); setAuditOpen(true); }} />}</>}
         </div>
         <section className="contents lg:order-2 lg:col-span-5 lg:flex lg:min-h-0 lg:flex-col" aria-label="Stock answers and decision">
           <div className="order-1 shrink-0">
@@ -192,8 +214,8 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
               </Button>)}
             </div>
           </div>
-          <div ref={panelRef} id="selected-answer" role="tabpanel" aria-labelledby={`answer-tab-${q.id}`} className="order-2 min-h-0 py-4 lg:flex-1 lg:overflow-y-auto lg:pr-1" aria-live="polite">{panel}</div>
-          <div className="order-4 shrink-0">{decisionArea}</div>
+          <div ref={panelRef} id="selected-answer" role="tabpanel" aria-labelledby={`answer-tab-${q.id}`} className="order-2 min-h-0 py-4 lg:flex-1 lg:overflow-y-auto lg:pr-1" aria-live="polite">{panel}{goal === 'trade' && <>{planBox}{decisionArea}</>}</div>
+          {goal !== 'trade' && <div className="order-4 shrink-0">{decisionArea}</div>}
         </section>
       </div>
       <Dialog open={editing} onOpenChange={setEditing}><DialogContent className="max-h-[90dvh] max-w-[720px] overflow-y-auto">
@@ -202,9 +224,9 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
       </DialogContent></Dialog>
       {isMobile && <Sheet open={auditOpen} onOpenChange={setAuditOpen}><SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto p-4 pb-8">
         <SheetTitle className="sr-only">Check the math</SheetTitle><SheetDescription className="sr-only">Inputs, calculations, sources and timestamps for this answer</SheetDescription>
-        {auditQuestion && <AuditView ticker={ticker} q={auditQuestion} questions={questions} onAnswer={go} onClose={() => setAuditOpen(false)} onAuth={() => { setAuditOpen(false); setAuthOpen(true); }} />}
+        {auditQuestion && <AuditView ticker={ticker} q={auditQuestion} questions={auditQuestions} onAnswer={go} onClose={() => setAuditOpen(false)} onAuth={() => { setAuditOpen(false); setAuthOpen(true); }} />}
       </SheetContent></Sheet>}
-      <SourcesTable questions={questions} extra={[...(quoteInputs ?? []), ...(['return_3m', 'return_1y', 'sma50'] as const).flatMap(id => metrics[id].auditSteps ?? []), { label: 'Chart candles and volume', value: `${bars.length} daily bars`, kind: 'provider', source: 'Polygon.io', asOf: bars[bars.length - 1]?.date }]} />
+      <SourcesTable questions={auditQuestions} extra={[...(quoteInputs ?? []), ...(['return_3m', 'return_1y', 'sma50'] as const).flatMap(id => metrics[id].auditSteps ?? []), { label: 'Chart candles and volume', value: `${bars.length} daily bars`, kind: 'provider', source: 'Polygon.io', asOf: bars[bars.length - 1]?.date }]} />
       <p className="text-right text-xs text-muted-foreground">Your call. We show the evidence and your rules; we don't recommend.</p>
       <AuthGateDialog open={authOpen} onOpenChange={setAuthOpen} title="Sign in to save your decision" />
     </div>

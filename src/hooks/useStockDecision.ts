@@ -5,9 +5,10 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSizedHoldings } from '@/hooks/usePortfolioFit';
 import { chooseDefaultGoal, dropLimitFromQuestionnaire, isGoal, recheckDate, type Goal } from '@/lib/decision/goals';
+import { DEFAULT_TRADE_RULES, type TradePrices, type TradeRules } from '@/lib/decision/tradePlan';
 
 const GUEST_KEY = 'stock-page-prefs';
-interface Prefs { stock_goal: Goal | null; setup_amount_usd: number | null; drop_limit_pct: number | null; account_size_usd?: number | null; updated_at?: string | null }
+interface Prefs { stock_goal: Goal | null; setup_amount_usd: number | null; drop_limit_pct: number | null; account_size_usd?: number | null; updated_at?: string | null; risk_per_trade_pct?: number | null; max_position_pct?: number | null; hold_days?: number | null; rule_with_trend?: boolean | null; rule_no_earnings_in_hold?: boolean | null; trade_rules_updated_at?: string | null }
 
 /** Saved goal and setup values: Cloud for signed-in users, sessionStorage for guests. Prefills the drop limit from the questionnaire. */
 export function usePagePreferences() {
@@ -23,11 +24,11 @@ export function usePagePreferences() {
         return { prefs: (raw ? JSON.parse(raw) : { stock_goal: null, setup_amount_usd: null, drop_limit_pct: null }) as Prefs, horizon: null, tolerance: null };
       }
       const [{ data: prefs }, { data: elite }] = await Promise.all([
-        supabase.from('user_page_preferences').select('stock_goal, setup_amount_usd, drop_limit_pct, account_size_usd, updated_at').eq('user_id', user.id).maybeSingle(),
+        supabase.from('user_page_preferences').select('stock_goal, setup_amount_usd, drop_limit_pct, account_size_usd, updated_at, risk_per_trade_pct, max_position_pct, hold_days, rule_with_trend, rule_no_earnings_in_hold, trade_rules_updated_at').eq('user_id', user.id).maybeSingle(),
         supabase.from('elite_client_profiles').select('time_horizon, max_drawdown_tolerance').eq('user_id', user.id).maybeSingle(),
       ]);
       return {
-        prefs: { stock_goal: isGoal(prefs?.stock_goal) ? prefs!.stock_goal : null, setup_amount_usd: prefs?.setup_amount_usd ?? null, drop_limit_pct: prefs?.drop_limit_pct ?? null, account_size_usd: prefs?.account_size_usd ?? null, updated_at: prefs?.updated_at ?? null } as Prefs,
+        prefs: { ...prefs, stock_goal: isGoal(prefs?.stock_goal) ? prefs?.stock_goal ?? null : null, setup_amount_usd: prefs?.setup_amount_usd ?? null, drop_limit_pct: prefs?.drop_limit_pct ?? null } as Prefs,
         horizon: elite?.time_horizon ?? null, tolerance: elite?.max_drawdown_tolerance ?? null,
       };
     },
@@ -36,7 +37,8 @@ export function usePagePreferences() {
     const next = { ...(q.data?.prefs ?? { stock_goal: null, setup_amount_usd: null, drop_limit_pct: null }), ...patch, updated_at: new Date().toISOString() };
     qc.setQueryData(key, { ...(q.data ?? { horizon: null, tolerance: null }), prefs: next });
     if (!user) { sessionStorage.setItem(GUEST_KEY, JSON.stringify(next)); return; }
-    await supabase.from('user_page_preferences').upsert({ user_id: user.id, ...next, updated_at: new Date().toISOString() });
+    const { error } = await supabase.from('user_page_preferences').upsert({ user_id: user.id, ...next, updated_at: new Date().toISOString() });
+    if (error) throw error;
   }, [q.data, qc, user]); // eslint-disable-line react-hooks/exhaustive-deps
   const prefs = q.data?.prefs;
   return {
@@ -49,6 +51,7 @@ export function usePagePreferences() {
     updatedAt: prefs?.updated_at ?? null,
     amountDefault: prefs?.setup_amount_usd == null,
     limitDefault: prefs?.drop_limit_pct == null && q.data?.tolerance == null,
+    tradeRules: { riskPct: prefs?.risk_per_trade_pct ?? DEFAULT_TRADE_RULES.riskPct, maxPositionPct: prefs?.max_position_pct ?? DEFAULT_TRADE_RULES.maxPositionPct, holdDays: prefs?.hold_days ?? DEFAULT_TRADE_RULES.holdDays, withTrend: prefs?.rule_with_trend ?? true, noEarnings: prefs?.rule_no_earnings_in_hold ?? true, updatedAt: prefs?.trade_rules_updated_at ?? null } as TradeRules,
     save,
   };
 }
@@ -61,7 +64,8 @@ export function useHolding(ticker: string) {
     queryKey: ['holding-row', user?.id, ticker],
     enabled: !!user?.id,
     queryFn: async () => {
-      const { data } = await supabase.from('companies').select('shares_owned, cost_basis, created_at, company_type').eq('user_id', user!.id).eq('ticker_symbol', ticker).eq('company_type', 'portfolio').limit(1).maybeSingle();
+      if (!user) return null;
+      const { data } = await supabase.from('companies').select('shares_owned, cost_basis, created_at, company_type').eq('user_id', user.id).eq('ticker_symbol', ticker).eq('company_type', 'portfolio').limit(1).maybeSingle();
       return data;
     },
   });
@@ -109,7 +113,8 @@ export function useLatestDecision(ticker: string) {
     queryKey: ['ticker-thesis', user?.id, ticker],
     enabled: !!user?.id,
     queryFn: async () => {
-      const { data, error } = await supabase.from('ticker_theses').select('*').eq('user_id', user!.id).eq('ticker', ticker).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (!user) return null;
+      const { data, error } = await supabase.from('ticker_theses').select('*').eq('user_id', user.id).eq('ticker', ticker).order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (error) throw error;
       return data;
     },
@@ -120,6 +125,7 @@ export interface DecisionInput {
   goal: Goal; decision: string; reasons: { id: string; question: string; short: string; status: string; reviewed: boolean }[];
   amount: number; limit: number; price: number | null; nextEarnings: string | null;
   notes?: { bull_case: string; bear_case: string; sell_condition: string };
+  tradePlan?: TradePrices & { shares: number | null };
 }
 
 export function useSaveDecision(ticker: string) {
@@ -134,6 +140,7 @@ export function useSaveDecision(ticker: string) {
         price_at_decision: i.price, recheck_at: recheckDate(i.nextEarnings),
         target_type: i.goal === 'hold' || i.decision === 'buy' || i.decision === 'take' ? 'portfolio' : 'watchlist',
         bull_case: clean(i.notes?.bull_case), bear_case: clean(i.notes?.bear_case), sell_condition: clean(i.notes?.sell_condition),
+        ...(i.goal === 'trade' && i.tradePlan ? { trade_entry: i.tradePlan.entry, trade_stop: i.tradePlan.stop, trade_target: i.tradePlan.target, trade_shares: i.tradePlan.shares } : {}),
       }).select().single();
       if (error) throw error;
       return data;

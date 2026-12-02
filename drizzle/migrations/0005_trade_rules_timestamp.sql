@@ -1,0 +1,1 @@
+ALTER TABLE public.user_page_preferences ADD COLUMN trade_rules_updated_at timestamptz;

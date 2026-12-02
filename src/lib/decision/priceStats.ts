@@ -107,9 +107,31 @@ export function dropStudy(bars: PriceBar[], drop = 0.02): StudyCounts {
 /** Sessions whose distance from the 20-day average is within ±1 point of today's. */
 export function similarSetupStudy(bars: PriceBar[]): StudyCounts & { todayGap: number | null } {
   const sma = smaSeries(bars, 20);
-  const gap = (i: number) => (sma[i] ? bars[i].close / sma[i]! - 1 : null);
+  const gap = (i: number) => { const avg = sma[i]; return avg ? bars[i].close / avg - 1 : null; };
   const today = gap(bars.length - 1);
   if (today == null) return { n: 0, wins: 0, baseN: 0, baseWins: 0, recentN: 0, recentWins: 0, todayGap: null };
   const s = forwardStudy(bars, i => { const g = gap(i); return g != null && Math.abs(g - today) <= 0.01; });
   return { ...s, todayGap: today };
+}
+
+/** Same ±1-point distance condition as similarSetupStudy; separate 20-session sample. */
+export function pastDropsStudy(bars: PriceBar[], stopPct: number | null, horizon = 20) {
+  const sma = smaSeries(bars, 20), avg = sma.at(-1), last = bars.at(-1);
+  const todayGap = avg && last ? last.close / avg - 1 : null;
+  const rows: { date: string; close: number; average: number; gap: number; end_close: number; return_pct: number; stop_price: number | string; stop_first: number | string; path: string }[] = [];
+  for (let i = 19; i + horizon < bars.length; i++) {
+    const mean = sma[i];
+    if (!mean || todayGap == null || bars[i].close <= 0) continue;
+    const gap = bars[i].close / mean - 1;
+    if (Math.abs(gap - todayGap) > 0.01) continue;
+    const path = bars.slice(i + 1, i + horizon + 1);
+    const stop = stopPct == null ? null : bars[i].close * (1 + stopPct / 100);
+    const known = stop != null && path.every(b => b.low != null);
+    rows.push({ date: bars[i].date, close: bars[i].close, average: mean, gap, end_close: bars[i + horizon].close, return_pct: (bars[i + horizon].close / bars[i].close - 1) * 100, stop_price: stop ?? '', stop_first: known ? path.some(b => b.low != null && stop != null && b.low <= stop) ? 1 : 0 : '', path: path.map(b => `${b.date}: low=${b.low ?? '—'}, close=${b.close}`).join('; ') });
+  }
+  const sorted = rows.map(r => r.return_pct).sort((a, b) => a - b), n = rows.length;
+  const median = n ? n % 2 ? sorted[Math.floor(n / 2)] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2 : null;
+  // Daily lows can establish touch before the horizon close, not intraday target/stop ordering.
+  const stopFirst = n && rows.every(r => r.stop_first !== '') ? rows.reduce((s, r) => s + Number(r.stop_first), 0) : null;
+  return { n, median, stopFirst, todayGap, rows, horizon, first: bars[0]?.date, last: last?.date };
 }

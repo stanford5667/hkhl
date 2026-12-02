@@ -1,4 +1,6 @@
 import { complete } from './answerAudit';
+import { tradeLossQuestion } from './tradeAnswers';
+import type { TradePlanResult, TradeRules } from './tradePlan';
 import type { Audit } from './provenance';
 import type { AcademyLessonKey } from '@/data/academyLinks';
 import type { ExperienceLevel } from '@/hooks/useExperienceLevel';
@@ -46,6 +48,8 @@ export interface QuestionView {
 }
 
 export interface QuestionContext {
+  tradePlan?: TradePlanResult;
+  tradeRules?: TradeRules;
   computedAt?: string;
   settingsUpdatedAt?: string | null;
   amountDefault?: boolean;
@@ -75,7 +79,7 @@ export interface QuestionContext {
 
 const NA = '—';
 const plain = (c: QuestionContext) => c.level !== 'pro';
-const L = (c: QuestionContext, p: string, pro: string) => (plain(c) ? p : pro);
+export const L = (c: Pick<QuestionContext, 'level'>, p: string, pro: string) => (c.level !== 'pro' ? p : pro);
 const v = (c: QuestionContext, id: keyof ResolvedMetrics) => c.metrics[id]?.value ?? null;
 const fmtPct = (x: number | null, signed = true) => (x == null ? NA : pct(x, 1, signed));
 const on = (c: QuestionContext) => `on ${usd(c.amount)}`;
@@ -273,14 +277,14 @@ function edgeView(id: string, title: string, s: { edge: EdgeResult; counts?: Stu
 const CATALYST_METHOD_VERSION = 'v1.0';
 function catalyst(c: QuestionContext): QuestionView {
   const days = c.nextEarnings ? Math.round((Date.parse(c.nextEarnings + 'T00:00:00Z') - Date.parse(c.computedAt ?? new Date().toISOString())) / 864e5) : null;
-  const soon = days != null && days <= 21;
+  const soon = days != null && (c.tradePlan ? !!c.nextEarnings && c.nextEarnings <= c.tradePlan.exitDate : days <= 21);
   const typ = v(c, 'typical_day'), big = v(c, 'biggest_day_1y');
   const typDollars = typ == null ? null : c.amount * typ / 100;
   const bigDollars = big == null ? null : c.amount * big / 100;
   return complete(c, {
     id: 'catalyst', title: L(c, 'Big news soon?', 'Is a catalyst coming?'), horizon: 'short',
     short: days == null ? NA : L(c, shortDate(c.nextEarnings ?? ''), soon ? `Earnings in ${days} days` : 'No earnings soon'), chip: days == null ? '—' : L(c, shortDate(c.nextEarnings ?? '').replace(/, \d{4}$/, ''), `${days} days`),
-    answer: days == null ? 'Not available yet' : soon ? `Earnings on ${shortDate(c.nextEarnings ?? '')}: moves around reports are often larger.` : `Next earnings on ${shortDate(c.nextEarnings ?? '')}.`,
+    answer: days == null ? 'Not available yet' : c.tradePlan ? `Earnings on ${shortDate(c.nextEarnings ?? '')}, ${soon ? 'before' : 'after'} you would sell (${shortDate(c.tradePlan.exitDate)}).` : soon ? `Earnings on ${shortDate(c.nextEarnings ?? '')}: moves around reports are often larger.` : `Next earnings on ${shortDate(c.nextEarnings ?? '')}.`,
     status: days == null ? 'unknown' : soon ? 'mixed' : 'good', quality: days == null ? 'none' : c.earningsAudit?.source ? 'solid' : 'thin',
     tiles: [{ label: 'Next earnings', value: c.nextEarnings ? shortDate(c.nextEarnings) : NA }, { label: 'Days away', value: days == null ? NA : String(days) }],
     bars: typ != null && big != null && typDollars != null && bigDollars != null ? [
@@ -289,7 +293,7 @@ function catalyst(c: QuestionContext): QuestionView {
     ] : [], barsCaption: `Size of a move, on ${usd(c.amount)} invested`,
     forDecision: 'Holding through a report means accepting a bigger, less predictable move.',
     evidence: 'Earnings calendar · Polygon daily closes', lesson: 'earningsAnalysis',
-  }, CATALYST_METHOD_VERSION, { days, typ, big, typDollars, bigDollars });
+  }, CATALYST_METHOD_VERSION, { days, typ, big, typDollars, bigDollars }, c.tradePlan ? [...c.tradePlan.audit.steps.filter(s => ['Hold trading days', 'Entry date', 'Planned sell date'].includes(s.label)), { label: 'Earnings before planned sell', value: c.nextEarnings ? String(soon) : '—', formula: `${c.nextEarnings ?? '—'} ≤ ${c.tradePlan.exitDate}`, kind: 'calculated', source: 'Earnings calendar + Your settings', asOf: c.earningsAudit?.fetchedAt ?? undefined }] : []);
 }
 
 const LOSSIFWRONG_METHOD_VERSION = 'v1.0';
@@ -428,7 +432,7 @@ export function buildQuestions(goal: Goal, c: QuestionContext): QuestionView[] {
   switch (goal) {
     case 'trade':
     {
-      const t = trend(c), l = lossIfWrong(c);
+      const t = trend(c), l = tradeLossQuestion(c, t) ?? lossIfWrong(c);
       return withMore([t,
         edgeView('habit', L(c, 'Does it follow a pattern you can count on?', 'Does it have a repeatable habit?'), c.habit, ['Up a week after a 2% drop', 'Up in a normal week'], c),
         catalyst(c), l, setupChecks(c, t, l)]);

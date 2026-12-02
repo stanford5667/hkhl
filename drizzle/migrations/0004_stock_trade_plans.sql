@@ -1,0 +1,10 @@
+ALTER TABLE public.user_page_preferences ADD COLUMN risk_per_trade_pct numeric DEFAULT 1, ADD COLUMN max_position_pct numeric DEFAULT 10, ADD COLUMN hold_days integer DEFAULT 20, ADD COLUMN rule_with_trend boolean DEFAULT true, ADD COLUMN rule_no_earnings_in_hold boolean DEFAULT true;
+CREATE TABLE public.trade_plans (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, ticker text NOT NULL, entry numeric NOT NULL, stop numeric NOT NULL, target numeric NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(user_id, ticker), CONSTRAINT trade_prices_order CHECK (stop > 0 AND stop < entry AND entry < target));
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.trade_plans TO authenticated;
+GRANT ALL ON public.trade_plans TO service_role;
+ALTER TABLE public.trade_plans ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Owners read trade plans" ON public.trade_plans FOR SELECT TO authenticated USING (user_id = (select auth.uid()));
+CREATE POLICY "Owners insert trade plans" ON public.trade_plans FOR INSERT TO authenticated WITH CHECK (user_id = (select auth.uid()));
+CREATE POLICY "Owners update trade plans" ON public.trade_plans FOR UPDATE TO authenticated USING (user_id = (select auth.uid())) WITH CHECK (user_id = (select auth.uid()));
+CREATE POLICY "Owners delete trade plans" ON public.trade_plans FOR DELETE TO authenticated USING (user_id = (select auth.uid()));
+ALTER TABLE public.ticker_theses ADD COLUMN trade_entry numeric, ADD COLUMN trade_stop numeric, ADD COLUMN trade_target numeric, ADD COLUMN trade_shares integer;

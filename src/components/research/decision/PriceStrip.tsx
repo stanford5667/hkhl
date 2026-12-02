@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createChart, CrosshairMode, type IChartApi, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts';
+import { createChart, CrosshairMode, LineStyle, type IChartApi, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts';
+import { L } from '@/lib/decision/questionSets';
+import type { ExperienceLevel } from '@/hooks/useExperienceLevel';
+import { snapPrice, validPrices, type TradePrices } from '@/lib/decision/tradePlan';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { Goal } from '@/lib/decision/goals';
@@ -45,6 +48,7 @@ function css(v: string) {
 export function PriceStrip(props: {
   bars: PriceBar[]; goal: Goal; since: string | null; metrics: ResolvedMetrics; dayLow?: number | null; dayHigh?: number | null;
   price?: number | null; loading?: boolean; error?: boolean; compactLayout?: boolean;
+  tradePrices?: TradePrices | null; floor?: number | null; level?: ExperienceLevel; onPlanChange?: (p: TradePrices) => void;
 }) {
   const box = 'rounded-2xl border border-border bg-card p-4 md:p-6';
   if (props.loading) return <section aria-label="Stock price chart" aria-busy="true" className={box}><Skeleton className="h-5 w-2/3" /><Skeleton className="mt-4 h-[280px]" /></section>;
@@ -54,7 +58,7 @@ export function PriceStrip(props: {
   return <Chart {...props} />;
 }
 
-function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price, compactLayout }: Parameters<typeof PriceStrip>[0]) {
+function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price, compactLayout, tradePrices, floor, level = 'intermediate', onPlanChange }: Parameters<typeof PriceStrip>[0]) {
   const [expanded, setExpanded] = useState(false);
   const initial: Range = goal === 'trade' ? '3M' : goal === 'hold' && since ? 'since' : '5Y';
   const [range, setRange] = useState<Range>(initial);
@@ -65,6 +69,8 @@ function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price, compactLayo
   const chartRef = useRef<IChartApi | null>(null);
   const series = useRef<{ c: ISeriesApi<'Candlestick'>; v: ISeriesApi<'Histogram'>; s: ISeriesApi<'Line'> } | null>(null);
   const candles = useMemo(() => aggregate(bars, interval), [bars, interval]);
+  const planLive = useRef({ prices: tradePrices, onChange: onPlanChange });
+  planLive.current = { prices: tradePrices, onChange: onPlanChange };
 
   useEffect(() => {
     if (!box.current) return;
@@ -104,6 +110,48 @@ function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price, compactLayo
     chart.timeScale().setVisibleRange({ from: toTime(from < candles[0].date ? candles[0].date : from), to: toTime(last.date) });
   }, [range, candles, since]);
 
+  useEffect(() => {
+    const sr = series.current;
+    if (!sr || goal !== 'trade' || !tradePrices) return;
+    const names = { entry: L({ level }, 'Buy at', 'Entry'), stop: L({ level }, 'Sell if', 'Stop'), target: L({ level }, 'Take profit', 'Target') };
+    const lines = (['entry', 'stop', 'target'] as const).map(key => sr.c.createPriceLine({ price: tradePrices[key], color: css(key === 'entry' ? '--cta' : key === 'stop' ? '--destructive' : '--success'), lineWidth: 2, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: `${names[key]} ${tradePrices[key].toFixed(2)}` }));
+    if (floor != null && floor < tradePrices.entry) lines.push(sr.c.createPriceLine({ price: floor, color: css('--muted-foreground'), lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: `${L({ level }, 'Floor', 'Support')} ${floor.toFixed(2)}` }));
+    return () => { for (const line of lines) sr.c.removePriceLine(line); };
+  }, [tradePrices?.entry, tradePrices?.stop, tradePrices?.target, floor, level, goal]);
+
+  useEffect(() => {
+    const el = box.current, chart = chartRef.current, sr = series.current;
+    if (!el || !chart || !sr || goal !== 'trade') return;
+    let dragging: keyof TradePrices | null = null;
+    const down = (e: PointerEvent) => {
+      const p = planLive.current.prices;
+      if (!p || !planLive.current.onChange) return;
+      const y = e.clientY - el.getBoundingClientRect().top;
+      const near = (['entry', 'stop', 'target'] as const).map(key => ({ key, distance: Math.abs((sr.c.priceToCoordinate(p[key]) ?? -10000) - y) })).sort((a, b) => a.distance - b.distance)[0];
+      if (!near || near.distance > 10) return;
+      dragging = near.key; e.preventDefault(); e.stopImmediatePropagation();
+      el.setPointerCapture(e.pointerId);
+      chart.applyOptions({ handleScroll: { pressedMouseMove: false, horzTouchDrag: false } });
+    };
+    const move = (e: PointerEvent) => {
+      const current = planLive.current;
+      if (!dragging || !current.prices) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      const price = sr.c.coordinateToPrice(e.clientY - el.getBoundingClientRect().top);
+      if (price == null) return;
+      const next = { ...current.prices, [dragging]: snapPrice(price) };
+      if (validPrices(next)) current.onChange?.(next);
+    };
+    const up = (e: PointerEvent) => {
+      if (!dragging) return;
+      dragging = null; e.stopImmediatePropagation();
+      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      chart.applyOptions({ handleScroll: { pressedMouseMove: true, horzTouchDrag: true } });
+    };
+    el.addEventListener('pointerdown', down, true); el.addEventListener('pointermove', move, true); el.addEventListener('pointerup', up, true); el.addEventListener('pointercancel', up, true);
+    return () => { el.removeEventListener('pointerdown', down, true); el.removeEventListener('pointermove', move, true); el.removeEventListener('pointerup', up, true); el.removeEventListener('pointercancel', up, true); };
+  }, [goal]);
+
   const ranges: Range[] = since ? ['1M', '3M', '6M', '1Y', '5Y', 'since'] : ['1M', '3M', '6M', '1Y', '5Y'];
   const r3 = metrics.return_3m.value, r1 = metrics.return_1y.value, s50 = metrics.sma50.value;
   const stats = [
@@ -140,7 +188,7 @@ function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price, compactLayo
           </Button>
         </div>
       </div>
-      <div ref={box} data-testid="candle-chart" role="img" aria-label={`Candlestick price chart. ${summary}`} className={cn('min-w-0', expanded ? 'h-[420px]' : compactLayout ? 'h-[280px] lg:h-[400px] lg:flex-1' : 'h-[280px]')} />
+      <div ref={box} data-testid="candle-chart" role="img" aria-label={`Candlestick price chart. ${summary}${tradePrices ? `. Buy at ${tradePrices.entry.toFixed(2)}, Sell if ${tradePrices.stop.toFixed(2)}, Take profit ${tradePrices.target.toFixed(2)}${floor != null ? `, Floor ${floor.toFixed(2)}` : ''}` : ''}`} className={cn('min-w-0', expanded ? 'h-[420px]' : goal === 'trade' ? 'h-[280px] shrink-0' : compactLayout ? 'h-[280px] lg:h-[400px] lg:flex-1' : 'h-[280px]')} />
       {expanded && <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
         {stats.map(s => (
           <div key={s.label} className={cn(TILE, 'flex flex-col justify-center')}>
@@ -150,6 +198,7 @@ function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price, compactLayo
         ))}
       </dl>}
       <p className="text-xs text-muted-foreground">Prices: Polygon.io · {interval === 'D' ? 'Daily' : interval === 'W' ? 'Weekly' : 'Monthly'}, through {bars[bars.length - 1]?.date} (close time not supplied)</p>
+      {goal === 'trade' && tradePrices && <p className="text-xs text-muted-foreground">Drag the Buy, Sell-if and Take-profit lines to change your plan.</p>}
     </section>
   );
 }

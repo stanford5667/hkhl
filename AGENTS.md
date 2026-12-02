@@ -30,3 +30,5 @@
 - Number reports permit authenticated self-inserts and administrator reads only; CSV exports escape spreadsheet formulas.
 
 - Decide uses one selected answer and inline summary/saved controls; reuse the flow reducer for reviewed questions and persisted choices so layout changes do not alter saved records.
+- Trade-only plan defaults, sizing, weekday holding dates and audits use the pure `tradePlan` module; editable prices persist separately from immutable saved decisions so later edits never rewrite a saved decision.
+- Past-drop results use the same distance condition as `similarSetupStudy`, with a distinct 20-session sample and daily-low stop touches; daily bars cannot establish intraday stop/target ordering.

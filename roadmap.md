@@ -16,3 +16,8 @@
 - Explainers beyond worst drop, volatility, beta and P/E
 - ETF/crypto decision flows
 - Prompt to backfill share counts on existing portfolio rows
+## Decide phase 2
+- [ ] Trade plan math, rules, past-drop calculations and regression tests
+- [ ] Owner-only plan storage and saved-decision values
+- [ ] Editable chart lines, plan box, rules dialog and audits
+- [ ] Signed-in persistence and desktop/mobile verification

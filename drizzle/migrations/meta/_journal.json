@@ -29,6 +29,20 @@
       "when": 1796187962533,
       "tag": "0003_stock_account_size_setting",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796192241909,
+      "tag": "0004_stock_trade_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796192260498,
+      "tag": "0005_trade_rules_timestamp",
+      "breakpoints": true
     }
   ]
 }
