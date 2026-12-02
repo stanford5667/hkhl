@@ -21,6 +21,7 @@ export interface Tile { label: string; value: string; secondary?: string }
 export interface ChartBar { label: string; value: number; display: string; secondary?: string; auditStep?: import('./provenance').AuditStep; tone?: 'limit' | 'stock' | 'neutral' }
 export interface QuestionView {
   audit: Audit;
+  label: string;
   id: string;
   title: string;
   short: string;
@@ -234,7 +235,7 @@ function trend(c: QuestionContext): QuestionView {
   const status: Status = g50 == null ? 'unknown' : up && (g200 == null || up200) ? 'good' : !up && g200 != null && !up200 ? 'bad' : 'mixed';
   const short = status === 'good' ? 'Rising' : status === 'bad' ? 'Falling' : status === 'mixed' ? 'Mixed direction' : NA;
   return complete(c, {
-    id: 'trend', title: L(c, 'Which way is the price moving?', 'Which way is the trend?'), short, chip: status === 'good' ? 'Up' : status === 'bad' ? 'Down' : status === 'mixed' ? 'Mixed' : '—', horizon: 'short',
+    id: 'trend', title: L(c, 'Which way is the price moving?', 'Which way is the trend?'), short, chip: status === 'good' ? L(c, 'Rising', 'Up') : status === 'bad' ? L(c, 'Falling', 'Down') : status === 'mixed' ? 'Mixed' : '—', horizon: 'short',
     answer: g50 == null ? 'Not enough price history.' : `Price is ${pct(g50)} vs its 50-day average${g200 != null ? ` and ${pct(g200)} vs its 200-day` : ''}.`,
     status, quality: s200 ? 'solid' : s50 ? 'thin' : 'none',
     tiles: [{ label: L(c, 'vs 50-day average', 'vs SMA50'), value: fmtPct(g50) }, { label: L(c, 'vs 200-day average', 'vs SMA200'), value: fmtPct(g200) }],
@@ -254,16 +255,18 @@ function edgeView(id: string, title: string, s: { edge: EdgeResult; counts?: Stu
   const quality: DataQuality = !s || s.n < 10 ? 'none' : s.n < 30 ? 'thin' : 'solid';
   const status: Status = !e || quality === 'none' ? 'unknown' : e.verdict === 'real' ? 'good' : e.verdict === 'weak' ? 'mixed' : 'bad';
   const r = e?.rate != null ? e.rate * 100 : null, b = e?.baseRate != null ? e.baseRate * 100 : null;
+  const chanceRange = s?.n ? 1.96 * Math.sqrt(0.25 / s.n) * 100 : null;
+  const comparison = r != null && b != null && chanceRange != null && Math.abs(r - b) <= chanceRange ? 'about the same as any week' : 'compared with any week';
   return complete(c, {
     id, title, short: status === 'unknown' ? NA : e?.verdict === 'real' ? 'Reliable pattern' : e?.verdict === 'weak' ? 'Uncertain' : 'No reliable pattern', chip: status === 'unknown' ? '—' : e?.verdict === 'real' ? 'Yes' : e?.verdict === 'weak' ? 'Unclear' : 'No', horizon: 'short',
-    answer: status === 'unknown' ? 'Not available yet' : `After ${id === 'habit' ? 'a 2% drop' : 'similar price conditions'}, ${c.ticker} was higher a week later ${r?.toFixed(0)}% of the time, compared with any week (${b?.toFixed(0)}%), across ${s?.n} events. ${e?.verdict === 'real' ? 'It passed all reliability checks.' : 'There is no established pattern here you could count on.'}`,
+    answer: status === 'unknown' ? 'Not available yet' : `After ${id === 'habit' ? 'a 2% drop' : 'similar price conditions'}, ${c.ticker} was higher a week later ${r?.toFixed(0)}% of the time, ${comparison} (${b?.toFixed(0)}%), across ${s?.n} events. ${e?.verdict === 'real' ? 'It passed all reliability checks.' : 'There is no established pattern here you could count on.'}`,
     status, quality,
     tiles: [{ label: labels[0], value: r == null ? NA : pct(r, 0, false) }, { label: labels[1], value: b == null ? NA : pct(b, 0, false) }],
     bars: r != null && b != null ? [{ label: labels[0], value: r, display: pct(r, 0, false), tone: 'stock' }, { label: labels[1], value: b, display: pct(b, 0, false), tone: 'neutral' }] : [],
     barsCaption: 'Share of weeks that ended higher',
     forDecision: 'A pattern that fails the reliability checks could be luck rather than something you can count on.',
-    evidence: 'Polygon daily closes · 5 years · corrected for testing several patterns', lesson: 'decisionFramework',
-    link: { label: 'Full Edge check', tab: 'quant-lab' },
+    evidence: L(c, 'Polygon.io daily closes · 5 years · adjusted because several patterns were tested', 'Polygon daily closes · 5 years · corrected for testing several patterns'), lesson: 'decisionFramework',
+    link: { label: L(c, 'See the full pattern test', 'Full Edge check'), tab: 'quant-lab' },
   }, EDGEVIEW_METHOD_VERSION, { difference: r != null && b != null ? r - b : null, chanceRange: s?.n ? 1.96 * Math.sqrt(0.25 / s.n) * 100 : null });
 }
 
@@ -276,9 +279,9 @@ function catalyst(c: QuestionContext): QuestionView {
   const bigDollars = big == null ? null : c.amount * big / 100;
   return complete(c, {
     id: 'catalyst', title: L(c, 'Big news soon?', 'Is a catalyst coming?'), horizon: 'short',
-    short: days == null ? NA : soon ? `Earnings in ${days} days` : 'No earnings soon', chip: days == null ? 'Unknown' : soon ? `${days} days` : 'None soon',
-    answer: days == null ? 'No upcoming earnings date on file.' : soon ? `Earnings on ${shortDate(c.nextEarnings ?? '')}: moves around reports are often larger.` : `Next earnings on ${shortDate(c.nextEarnings ?? '')}.`,
-    status: days == null ? 'unknown' : soon ? 'mixed' : 'good', quality: days == null ? 'none' : 'solid',
+    short: days == null ? NA : L(c, shortDate(c.nextEarnings ?? ''), soon ? `Earnings in ${days} days` : 'No earnings soon'), chip: days == null ? '—' : L(c, shortDate(c.nextEarnings ?? '').replace(/, \d{4}$/, ''), `${days} days`),
+    answer: days == null ? 'Not available yet' : soon ? `Earnings on ${shortDate(c.nextEarnings ?? '')}: moves around reports are often larger.` : `Next earnings on ${shortDate(c.nextEarnings ?? '')}.`,
+    status: days == null ? 'unknown' : soon ? 'mixed' : 'good', quality: days == null ? 'none' : c.earningsAudit?.source ? 'solid' : 'thin',
     tiles: [{ label: 'Next earnings', value: c.nextEarnings ? shortDate(c.nextEarnings) : NA }, { label: 'Days away', value: days == null ? NA : String(days) }],
     bars: typ != null && big != null && typDollars != null && bigDollars != null ? [
       { label: 'A typical day', value: typDollars, display: `${pct(typ, 1, false)} of stock price · ${usd(typDollars)}`, tone: 'neutral' },
@@ -419,7 +422,7 @@ const MORE: Record<string, string> = {
   reason: 'financials', sell: 'news', size: 'backtest', changed: 'news',
 };
 export const TAB_LABEL: Record<string, string> = { financials: 'Financials', news: 'News', sec: 'Filings', backtest: 'Backtest', 'quant-lab': 'Trading Lab' };
-const withMore = (qs: QuestionView[]) => qs.map(q => (MORE[q.id] ? { ...q, link: undefined, more: { tab: MORE[q.id], label: `More in ${TAB_LABEL[MORE[q.id]]}` } } : q));
+const withMore = (qs: QuestionView[]) => qs.map(q => (MORE[q.id] ? { ...q, more: { tab: MORE[q.id], label: `More in ${TAB_LABEL[MORE[q.id]]}` } } : q));
 
 export function buildQuestions(goal: Goal, c: QuestionContext): QuestionView[] {
   switch (goal) {

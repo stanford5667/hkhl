@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createChart, CrosshairMode, type IChartApi, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { Goal } from '@/lib/decision/goals';
 import { smaSeries, type PriceBar } from '@/lib/decision/priceStats';
@@ -43,7 +44,7 @@ function css(v: string) {
 /** Candlestick chart (scroll to zoom, drag to pan) using the same verified bars as the decision evidence. */
 export function PriceStrip(props: {
   bars: PriceBar[]; goal: Goal; since: string | null; metrics: ResolvedMetrics; dayLow?: number | null; dayHigh?: number | null;
-  price?: number | null; loading?: boolean; error?: boolean;
+  price?: number | null; loading?: boolean; error?: boolean; compactLayout?: boolean;
 }) {
   const box = 'rounded-2xl border border-border bg-card p-4 md:p-6';
   if (props.loading) return <section aria-label="Stock price chart" aria-busy="true" className={box}><Skeleton className="h-5 w-2/3" /><Skeleton className="mt-4 h-[280px]" /></section>;
@@ -53,14 +54,14 @@ export function PriceStrip(props: {
   return <Chart {...props} />;
 }
 
-function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price }: Parameters<typeof PriceStrip>[0]) {
+function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price, compactLayout }: Parameters<typeof PriceStrip>[0]) {
   const [expanded, setExpanded] = useState(false);
   const initial: Range = goal === 'trade' ? '3M' : goal === 'hold' && since ? 'since' : '5Y';
   const [range, setRange] = useState<Range>(initial);
   const [interval, setInterval] = useState<Interval>(goal === 'trade' ? 'D' : 'W');
   const box = useRef<HTMLDivElement>(null);
   const r3m = metrics.return_3m.value, r1y = metrics.return_1y.value;
-  const summary = priceSummary(r3m, r1y, price ?? bars[bars.length - 1]?.close ?? null, metrics.sma50.value);
+  const summary = priceSummary(r3m, r1y, price ?? bars[bars.length - 1]?.close ?? null, metrics.sma50.value).replace(/\bUp\b/g, 'Rising').replace(/\bDown\b/g, 'Falling');
   const chartRef = useRef<IChartApi | null>(null);
   const series = useRef<{ c: ISeriesApi<'Candlestick'>; v: ISeriesApi<'Histogram'>; s: ISeriesApi<'Line'> } | null>(null);
   const candles = useMemo(() => aggregate(bars, interval), [bars, interval]);
@@ -113,33 +114,33 @@ function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price }: Parameter
   ];
   const pill = (active: boolean) => cn('h-8 min-w-[44px] rounded-md px-2 text-xs font-medium', FOCUS, active ? SELECTED : UNSELECTED);
   return (
-    <section aria-label="Stock price chart" className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4 md:p-6">
+    <section aria-label="Stock price chart" className={cn('min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4 md:p-6', compactLayout && 'h-full flex flex-col')}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-base font-semibold text-foreground">{summary || 'Price history'}</p>
-          <p className="text-xs text-muted-foreground">Candles · 50-bar average · Volume · Polygon.io</p>
+          <p className="text-xs text-muted-foreground">Candles · {interval === 'D' ? '50-day' : interval === 'W' ? '50-week' : '50-month'} average · Volume · Polygon.io</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div role="radiogroup" aria-label="Candle size" onKeyDown={radioKeys} className="flex gap-1">
             {(['D', 'W', 'M'] as Interval[]).map((i, n) => (
-              <button key={i} type="button" role="radio" aria-checked={interval === i} tabIndex={rove(interval === i, n, true)} onClick={() => setInterval(i)} className={pill(interval === i)}>
+              <Button variant="outline" key={i} type="button" role="radio" aria-checked={interval === i} tabIndex={rove(interval === i, n, true)} onClick={() => setInterval(i)} className={pill(interval === i)}>
                 {i === 'D' ? 'Daily' : i === 'W' ? 'Weekly' : 'Monthly'}
-              </button>
+              </Button>
             ))}
           </div>
           <div role="radiogroup" aria-label="Chart range" onKeyDown={radioKeys} className="flex gap-1">
             {ranges.map((r, n) => (
-              <button key={r} type="button" role="radio" aria-checked={range === r} tabIndex={rove(range === r, n, true)} onClick={() => setRange(r)} className={pill(range === r)}>
+              <Button variant="outline" key={r} type="button" role="radio" aria-checked={range === r} tabIndex={rove(range === r, n, true)} onClick={() => setRange(r)} className={pill(range === r)}>
                 {r === 'since' ? 'Since buy' : r}
-              </button>
+              </Button>
             ))}
           </div>
-          <button type="button" aria-pressed={expanded} onClick={() => setExpanded(e => !e)} className={cn('h-8 rounded-md border border-border px-2 text-xs font-medium text-foreground hover:bg-accent', FOCUS)}>
+          <Button variant="outline" type="button" aria-pressed={expanded} onClick={() => setExpanded(e => !e)} className={cn('h-8 rounded-md border border-border px-2 text-xs font-medium text-foreground hover:bg-accent', FOCUS)}>
             {expanded ? 'Collapse' : 'Expand'}
-          </button>
+          </Button>
         </div>
       </div>
-      <div ref={box} data-testid="candle-chart" role="img" aria-label={`Candlestick price chart. ${summary}`} className={cn('min-w-0', expanded ? 'h-[420px]' : 'h-[280px]')} />
+      <div ref={box} data-testid="candle-chart" role="img" aria-label={`Candlestick price chart. ${summary}`} className={cn('min-w-0', expanded ? 'h-[420px]' : compactLayout ? 'h-[280px] lg:h-[400px] lg:flex-1' : 'h-[280px]')} />
       {expanded && <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
         {stats.map(s => (
           <div key={s.label} className={cn(TILE, 'flex flex-col justify-center')}>

@@ -1,4 +1,8 @@
 # Roadmap
+## Decide phase 1
+- [x] Restore earnings dates with unknown-provider provenance
+- [x] Plain/Pro labels and compact chart/answer/decision layout
+- [x] Verify 69 regression tests and desktop/mobile flows (hold unavailable for unowned INTC; no new personal decision saved)
 ## Stock number audits
 - [x] Trace answer inputs and calculations; use plain language and percentage-first losses
 - [x] Add math view, CSV, source table, and authenticated problem reports

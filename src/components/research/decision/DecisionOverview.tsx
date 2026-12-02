@@ -1,39 +1,40 @@
 import type { AuditInput } from '@/lib/decision/provenance';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { useExperienceLevel } from '@/hooks/useExperienceLevel';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import type { ExperienceLevel } from '@/hooks/useExperienceLevel';
 import { usePortfolioFit } from '@/hooks/usePortfolioFit';
 import { useResolvedMetrics } from '@/hooks/useResolvedMetrics';
 import { useDecisionFlow } from '@/hooks/useDecisionFlow';
 import { useHolding, useLatestDecision, useNextEarnings, usePagePreferences, useSaveDecision, useSaveGuesses, useStockGoal } from '@/hooks/useStockDecision';
-import { ExperienceLevelToggle } from '@/components/education/ExperienceLevelToggle';
 import { AuthGateDialog } from '@/components/auth/AuthGateDialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { scoreFactor, ownHistoryAveragePe } from '@/lib/evaluation/scoreFactors';
 import { buildQuestions, evidenceDisagrees, type QuestionContext } from '@/lib/decision/questionSets';
 import { dropStudy, drawdownPath, lastMonths, similarSetupStudy } from '@/lib/decision/priceStats';
 import { edgeCheckAll } from '@/lib/decision/edgeCheck';
-import { FINAL_LABEL, STEP_HELPER, STEP_TITLE, DECISIONS, recheckDate, setupSummary, type Goal } from '@/lib/decision/goals';
-import { nextStep, prevStep, SAVED, SUMMARY } from '@/lib/decision/flow';
+import { STEP_TITLE, recheckDate, type Goal } from '@/lib/decision/goals';
+import { reviewedCount } from '@/lib/decision/flow';
 import { shortDate, usd } from '@/lib/decision/format';
 import { toast } from 'sonner';
 import { PriceStrip } from './PriceStrip';
-import { StepList, MobileStepBar } from './StepList';
 import { SetupPanel } from './SetupPanel';
 import { QuestionStep } from './QuestionStep';
 import { SummaryStep } from './SummaryStep';
 import { SavedStep } from './SavedStep';
 import { AuditView, SourcesTable } from './AuditView';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import { CARD } from './ui';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { CARD, CHIP, SELECTED, UNSELECTED } from './ui';
 
 interface Props {
+  level: ExperienceLevel;
   quoteInputs?: AuditInput[];
   ticker: string; sector?: string | null; price: number | null; dayLow?: number | null; dayHigh?: number | null; onTab: (tab: string) => void;
 }
 
-/** Decide tab: candlestick chart, then step list (4 cols) + current step (8 cols). Opens on Question 1 with default setup. */
+/** Shared evidence and inline decisions; only presentation changes between desktop and mobile. */
 export function DecisionOverview(props: Props) {
   const { goal, setGoal, holds, ready } = useStockGoal(props.ticker);
   const r = useResolvedMetrics(props.ticker);
@@ -62,12 +63,16 @@ interface Setup {
   onSetup: (p: { amount?: number; limit?: number; accountSize?: number | null }) => void;
 }
 
-function Flow({ quoteInputs, ticker, sector, price, dayLow, dayHigh, onTab, goal, resolved, setup }: Props & { goal: Goal; resolved: ReturnType<typeof useResolvedMetrics>; setup: Setup }) {
+function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTab, goal, resolved, setup }: Props & { goal: Goal; resolved: ReturnType<typeof useResolvedMetrics>; setup: Setup }) {
   const { user } = useAuth();
-  const isMobile = useIsMobile();
-  const { level, setLevel } = useExperienceLevel();
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 1023px)');
+    const update = () => setIsMobile(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
   const { amount, limit, editing, setEditing } = setup;
-  const navigated = useRef(false);
   const { metrics, peer, bars, peersLoading } = resolved;
   const peerSector = peer?.sector ?? sector ?? null;
   const fitQ = usePortfolioFit(ticker, peerSector);
@@ -78,8 +83,10 @@ function Flow({ quoteInputs, ticker, sector, price, dayLow, dayHigh, onTab, goal
   const saveGuesses = useSaveGuesses(ticker);
   const [authOpen, setAuthOpen] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
-  const [auditId, setAuditId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [decisionEditing, setDecisionEditing] = useState(false);
   const overviewRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const livePrice = bars[bars.length - 1]?.close ?? null;
   const computedAt = useMemo(() => new Date().toISOString(), [bars, metrics, amount, limit, setup.accountSize, decision.data, earnings.data, fitQ.fit]);
 
@@ -104,23 +111,25 @@ function Flow({ quoteInputs, ticker, sector, price, dayLow, dayHigh, onTab, goal
     fitState: !user ? 'guest' : fitQ.isLoading ? 'loading' : fitQ.fit ? 'ready' : 'empty', fit: fitQ.fit,
     holding, heldWeight,
     thesis: decision.data ? { bull_case: decision.data.bull_case, sell_condition: decision.data.sell_condition, created_at: decision.data.created_at, price_at_decision: decision.data.price_at_decision } : null,
-    nextEarnings: earnings.data?.data_source ? earnings.data.report_date : null, earningsAudit: { source: earnings.data?.data_source ?? null, fetchedAt: earnings.data?.source_fetched_at ?? null, confirmed: earnings.data?.date_confirmed ?? null }, habit: studies.habit, setup: studies.setup,
+    nextEarnings: earnings.data?.report_date ?? null, earningsAudit: { source: earnings.data?.data_source ?? null, fetchedAt: earnings.data?.source_fetched_at ?? null, confirmed: earnings.data?.date_confirmed ?? null }, habit: studies.habit, setup: studies.setup,
   };
   const questions = buildQuestions(goal, ctx);
-  const { state, dispatch, order } = useDecisionFlow(ticker, goal, questions.map(q => q.id));
-  const auditQuestion = questions.find(q => q.id === state.step) ?? questions.find(q => q.id === auditId) ?? questions[0];
-  useEffect(() => {
-    if (auditOpen && !isMobile) overviewRef.current?.closest('.overflow-y-auto')?.scrollTo({ top: 0 });
-  }, [auditOpen, isMobile, state.step]);
-  const qIndex = questions.findIndex(q => q.id === state.step);
+  const { state, dispatch } = useDecisionFlow(ticker, goal, questions.map(q => q.id));
+  const qIndex = Math.max(0, questions.findIndex(q => q.id === selectedId));
+  const q = questions[qIndex];
+  const auditQuestion = q;
+  useEffect(() => { panelRef.current?.scrollTo({ top: 0 }); }, [q.id]);
   const trendStatus = goal === 'trade' ? questions.find(q => q.id === 'trend')?.status ?? null : null;
   const disagree = goal === 'trade' || goal === 'own' ? evidenceDisagrees(questions, trendStatus ?? longVsTrend(ctx)) : null;
-  const labelOf = (step: string | null) => (!step ? null : step === SUMMARY ? FINAL_LABEL[goal] : questions.find(q => q.id === step)?.title ?? null);
-  const go = (s: string | null) => { if (!s) return; navigated.current = true; setEditing(false); dispatch({ type: 'go', step: s }); };
-  const title = STEP_TITLE[goal](ticker);
+  const go = (id: string | null) => {
+    if (!id) return;
+    setSelectedId(id);
+    dispatch({ type: 'go', step: id });
+  };
+  const title = level === 'pro' ? STEP_TITLE[goal](ticker) : goal === 'trade' ? `Is ${ticker} a good buy for the next few weeks?` : STEP_TITLE[goal](ticker);
   const crumb = ['Decide', title];
-  const savedChoice = state.savedId ? state.choice : null;
   const peerDependent = goal !== 'trade' && peersLoading;
+  useEffect(() => { if (questions[0]) dispatch({ type: 'go', step: questions[0].id }); }, []); // select first; preserve reviewed, guesses and saved choices
 
   const onSave = async (notes: { bull_case: string; bear_case: string; sell_condition: string }) => {
     if (!user) { setAuthOpen(true); return; }
@@ -131,45 +140,26 @@ function Flow({ quoteInputs, ticker, sector, price, dayLow, dayHigh, onTab, goal
         reasons: questions.map(q => ({ id: q.id, question: q.title, short: q.short, status: q.status, reviewed: state.reviewed.includes(q.id) })),
       });
       dispatch({ type: 'saved', id: row.id });
+      setDecisionEditing(false);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not save'); }
   };
 
-  const stepProps = {
-    title, helper: STEP_HELPER[goal], questions, state, setupLine: setupSummary(goal, amount, limit), editing, finalLabel: FINAL_LABEL[goal],
-    savedLabel: savedChoice ? DECISIONS[goal].find(d => d.id === savedChoice)?.label ?? null : null, onGo: (s: string) => go(s),
-    onEdit: () => { navigated.current = true; setEditing(!editing); },
-  };
-  const af = navigated.current;
-
-  const content = (() => {
-    if (editing) {
-      return <SetupPanel ticker={ticker} goal={goal} holds={setup.holds} amount={amount} limit={limit} accountSize={setup.accountSize} onChange={setup.onSetup}
-        onGoal={g => { if (g !== goal) setup.setGoal(g); }} onDone={() => setEditing(false)} />;
-    }
-    if (state.step === SAVED && state.choice) {
-      return <SavedStep key="saved" goal={goal} ticker={ticker} crumb={[...crumb, FINAL_LABEL[goal]]} choice={state.choice} recheckAt={recheckDate(earnings.data?.report_date ?? null)} price={livePrice}
-        reasonCount={questions.length} onEdit={() => { navigated.current = true; dispatch({ type: 'edit' }); }} autoFocus={af} />;
-    }
-    if (state.step === SUMMARY || state.step === SAVED) {
-      return <SummaryStep key="summary" goal={goal} ticker={ticker} crumb={[...crumb, FINAL_LABEL[goal]]} title={`Your call on ${ticker}`} questions={questions} reviewed={state.reviewed} disagree={disagree} choice={state.choice}
-        onChoose={c => dispatch({ type: 'choose', choice: c })} onGo={go} onSave={onSave} saving={save.isPending}
-        onBack={() => go(prevStep(order, SUMMARY))} backLabel={labelOf(prevStep(order, SUMMARY))} autoFocus={af} />;
-    }
-    if (qIndex < 0) return null;
-    if (resolved.barsLoading || (peerDependent && ['business', 'price', 'growth', 'reason'].includes(state.step))) {
-      return <div className="space-y-3" aria-busy="true"><p className="text-sm text-muted-foreground">{resolved.barsLoading ? 'Loading price history…' : 'Gathering sector peers… the first visit to a sector can take up to a minute.'}</p><Skeleton className="h-8 w-3/4" /><Skeleton className="h-20" /><Skeleton className="h-24" /></div>;
-    }
-    const q = questions[qIndex];
-    const next = nextStep(order, q.id);
-    return <QuestionStep key={q.id} q={q} index={qIndex} total={questions.length}
-      prevLabel={labelOf(prevStep(order, q.id))} nextLabel={next === SUMMARY ? `Go to ${FINAL_LABEL[goal]} →` : `Next: ${labelOf(next)} →`}
-      crumb={crumb} autoFocus={af}
-      onAudit={() => { setAuditId(q.id); setAuditOpen(true); }} onAccount={() => { setEditing(true); setAuditOpen(false); }} accountMissing={!setup.accountSize && q.id === 'loss'}
-      onPrev={() => go(prevStep(order, q.id))} onNext={() => go(next)} onTab={onTab}
+  const panel = resolved.barsLoading || (peerDependent && ['business', 'price', 'growth', 'reason'].includes(q.id))
+    ? <div className="space-y-3" aria-busy="true"><p className="text-sm text-muted-foreground">{resolved.barsLoading ? 'Loading price history…' : 'Gathering sector peers…'}</p><Skeleton className="h-8" /><Skeleton className="h-24" /></div>
+    : <QuestionStep inline key={q.id} q={q} index={qIndex} total={questions.length} prevLabel={null} nextLabel="" crumb={crumb} autoFocus={false}
+      onAudit={() => setAuditOpen(true)} onAccount={() => { setEditing(true); setAuditOpen(false); }} accountMissing={!setup.accountSize && q.id === 'loss'}
+      onPrev={() => {}} onNext={() => {}} onTab={tab => { setAuditOpen(false); onTab(tab); }}
       learn={goal === 'learn'} guess={state.guesses[q.id]}
       onGuess={i => { dispatch({ type: 'guess', id: q.id, option: i }); void saveGuesses({ ...state.guesses, [q.id]: i }, qIndex); }}
-      drawdown={ctx.drawdown} bars={bars} amount={amount || 1000} />;
-  })();
+      drawdown={ctx.drawdown} bars={bars} amount={amount} />;
+  const decisionArea = <div className="border-t border-border pt-3">
+    {state.savedId && state.choice && !decisionEditing
+      ? <><SavedStep inline pro={level === 'pro'} goal={goal} ticker={ticker} crumb={crumb} choice={state.choice} recheckAt={recheckDate(earnings.data?.report_date)} price={livePrice} reasonCount={questions.length}
+          onEdit={() => setDecisionEditing(true)} autoFocus={false} /><Button variant="link" className="h-auto p-0 text-xs" onClick={() => setEditing(true)}>Edit setup</Button></>
+      : <SummaryStep inline pro={level === 'pro'} goal={goal} ticker={ticker} crumb={crumb} title={`Your call on ${ticker}`} questions={questions} reviewed={state.reviewed} disagree={disagree} choice={state.choice}
+          onChoose={c => { setDecisionEditing(true); dispatch({ type: 'choose', choice: c }); }} onGo={go} onSave={onSave} saving={save.isPending}
+          onBack={() => {}} backLabel={null} autoFocus={false} onSetup={() => setEditing(true)} />}
+  </div>;
 
   const since = holding?.since ?? decision.data?.created_at?.slice(0, 10) ?? null;
   return (
@@ -179,24 +169,43 @@ function Flow({ quoteInputs, ticker, sector, price, dayLow, dayHigh, onTab, goal
           You bought {ticker} on {shortDate(since)}{holding?.costPerShare ? ` at ${usd(holding.costPerShare, 2)}` : ''}. Here's what to review.
         </p>
       )}
-      {auditOpen && !isMobile && auditQuestion ? <div className={CARD}><AuditView ticker={ticker} q={auditQuestion} questions={questions} onAnswer={go} onClose={() => setAuditOpen(false)} onAuth={() => setAuthOpen(true)} /></div> : <PriceStrip bars={bars} goal={goal} since={goal === 'hold' ? since : null} metrics={metrics} dayLow={dayLow} dayHigh={dayHigh}
-        price={livePrice} loading={resolved.barsLoading} error={resolved.barsError} />}
-      {isMobile && <div className="space-y-2"><MobileStepBar {...stepProps} order={order} /><ExperienceLevelToggle value={level} onChange={setLevel} /></div>}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:gap-6">
-        {!isMobile && (
-          <aside className={`${CARD} md:col-span-4 flex flex-col`}>
-            <StepList {...stepProps} />
-            <div className="mt-auto pt-4"><ExperienceLevelToggle value={level} onChange={setLevel} /></div>
-          </aside>
-        )}
-        <section className={`${CARD} md:col-span-8 flex min-h-[560px] flex-col`} aria-live="polite">{content}</section>
+      <div className="grid grid-cols-1 gap-4 lg:h-[calc(100dvh-300px)] lg:min-h-[520px] lg:grid-cols-12 lg:gap-6">
+        <div className="order-3 min-w-0 lg:order-1 lg:col-span-7 lg:min-h-0">
+          {auditOpen && !isMobile && auditQuestion
+            ? <div className={cn(CARD, 'h-full overflow-y-auto')}><AuditView ticker={ticker} q={auditQuestion} questions={questions} onAnswer={go} onClose={() => setAuditOpen(false)} onAuth={() => setAuthOpen(true)} /></div>
+            : <PriceStrip compactLayout bars={bars} goal={goal} since={goal === 'hold' ? since : null} metrics={metrics} dayLow={dayLow} dayHigh={dayHigh} price={livePrice} loading={resolved.barsLoading} error={resolved.barsError} />}
+        </div>
+        <section className="contents lg:order-2 lg:col-span-5 lg:flex lg:min-h-0 lg:flex-col" aria-label="Stock answers and decision">
+          <div className="order-1 shrink-0">
+            <div className="mb-3 flex items-start justify-between gap-3"><h2 className="text-lg font-semibold text-foreground">{title}</h2><span className="shrink-0 text-xs text-muted-foreground">{reviewedCount(state, questions.map(q => q.id))} of {questions.length} seen</span></div>
+            <div role="tablist" aria-label="Decision answers" className="grid auto-cols-[minmax(100px,1fr)] grid-flow-col gap-1 overflow-x-auto snap-x snap-mandatory lg:auto-cols-fr !rounded-none !border-0 !bg-transparent !p-0"
+              onKeyDown={e => {
+                if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+                e.preventDefault();
+                const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+                const index = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (qIndex + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+                tabs[index]?.focus(); tabs[index]?.click();
+              }}>
+              {questions.map((answer, index) => <Button variant="outline" key={answer.id} id={`answer-tab-${answer.id}`} role="tab" aria-selected={q.id === answer.id} aria-controls="selected-answer" tabIndex={q.id === answer.id ? 0 : -1} onClick={() => go(answer.id)}
+                className={cn('h-auto min-h-[80px] !rounded-md min-w-0 snap-start flex-col justify-between gap-2 whitespace-normal px-1 py-2 text-center text-xs', q.id === answer.id ? SELECTED : UNSELECTED)}>
+                <span className="font-medium">{answer.label}</span><span className={cn('w-full rounded-md border px-0.5 py-1 text-xs', CHIP[answer.status])}>{answer.chip}</span>
+              </Button>)}
+            </div>
+          </div>
+          <div ref={panelRef} id="selected-answer" role="tabpanel" aria-labelledby={`answer-tab-${q.id}`} className="order-2 min-h-0 py-4 lg:flex-1 lg:overflow-y-auto lg:pr-1" aria-live="polite">{panel}</div>
+          <div className="order-4 shrink-0">{decisionArea}</div>
+        </section>
       </div>
+      <Dialog open={editing} onOpenChange={setEditing}><DialogContent className="max-h-[90dvh] max-w-[720px] overflow-y-auto">
+        <DialogTitle className="sr-only">Edit setup</DialogTitle><DialogDescription className="sr-only">Goal, amount, drop limit and account size</DialogDescription>
+        <SetupPanel ticker={ticker} goal={goal} holds={setup.holds} amount={amount} limit={limit} accountSize={setup.accountSize} onChange={setup.onSetup} onGoal={g => { if (g !== goal) setup.setGoal(g); }} onDone={() => setEditing(false)} />
+      </DialogContent></Dialog>
       {isMobile && <Sheet open={auditOpen} onOpenChange={setAuditOpen}><SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto p-4 pb-8">
         <SheetTitle className="sr-only">Check the math</SheetTitle><SheetDescription className="sr-only">Inputs, calculations, sources and timestamps for this answer</SheetDescription>
         {auditQuestion && <AuditView ticker={ticker} q={auditQuestion} questions={questions} onAnswer={go} onClose={() => setAuditOpen(false)} onAuth={() => { setAuditOpen(false); setAuthOpen(true); }} />}
       </SheetContent></Sheet>}
       <SourcesTable questions={questions} extra={[...(quoteInputs ?? []), ...(['return_3m', 'return_1y', 'sma50'] as const).flatMap(id => metrics[id].auditSteps ?? []), { label: 'Chart candles and volume', value: `${bars.length} daily bars`, kind: 'provider', source: 'Polygon.io', asOf: bars[bars.length - 1]?.date }]} />
-      <p className="text-right text-xs text-muted-foreground">Your call. Asset Labs shows the evidence; it doesn't recommend.</p>
+      <p className="text-right text-xs text-muted-foreground">Your call. We show the evidence and your rules; we don't recommend.</p>
       <AuthGateDialog open={authOpen} onOpenChange={setAuthOpen} title="Sign in to save your decision" />
     </div>
   );

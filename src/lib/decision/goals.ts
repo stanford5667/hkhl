@@ -67,3 +67,8 @@ export function recheckDate(nextEarnings: string | null | undefined, now = new D
   if (nextEarnings) { const d = new Date(nextEarnings + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); if (d > now) return d.toISOString(); }
   const d = new Date(now); d.setUTCDate(d.getUTCDate() + 90); return d.toISOString();
 }
+
+/** Presentation only: the persisted trade choice remains `take` in every mode. */
+export function decisionOptions(goal: Goal, pro = false) {
+  return DECISIONS[goal].map(o => goal === 'trade' && o.id === 'take' && !pro ? { ...o, label: 'Buy', meaning: 'With my sell-if price set' } : o);
+}

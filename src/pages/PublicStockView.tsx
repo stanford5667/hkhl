@@ -28,6 +28,8 @@ const IntegratedResearchView = lazy(() => import('@/components/research').then(m
 // ALAOverviewTab is the default tab — eagerly import for faster initial render
 import { ALAOverviewTab } from '@/components/research';
 import { DecisionOverview } from '@/components/research/decision/DecisionOverview';
+import { DecisionHeaderControls } from '@/components/research/decision/DecisionHeaderControls';
+import { useExperienceLevel } from '@/hooks/useExperienceLevel';
 import { useStockGoal } from '@/hooks/useStockDecision';
 import { GOALS } from '@/lib/decision/goals';
 const ETFOverviewTab = lazy(() => import('@/components/research/ETFOverviewTab').then(m => ({ default: m.ETFOverviewTab })));
@@ -187,7 +189,8 @@ export default function PublicStockView() {
     return DEFAULT_STOCK_TABS;
   }, [details?.assetTypeInfo]);
   
-  const { goal: stockGoal } = useStockGoal(ticker || '');
+  const { goal: stockGoal, setGoal: setStockGoal, holds: holdsStock } = useStockGoal(ticker || '');
+  const { level: stockLevel, setLevel: setStockLevel } = useExperienceLevel();
   // Stocks: six section tabs; Decide holds the guided flow and its subtitle follows the goal.
   const stockTabs = useMemo(() => {
     const sub: Record<string, string> = { sec: 'What was reported?', 'quant-lab': 'Any reliable patterns?' };
@@ -442,7 +445,7 @@ export default function PublicStockView() {
             ) : isLoadingDetails && !details ? (
               <TabLoader />
             ) : isStock ? (
-              <DecisionOverview ticker={ticker} sector={details?.sector} price={quote?.price ?? null}
+              <DecisionOverview level={stockLevel} ticker={ticker} sector={details?.sector} price={quote?.price ?? null}
                 quoteInputs={quote ? [{ label: 'Day high / low', value: `${quote.high} / ${quote.low}`, kind: 'provider', source: 'Polygon.io', asOf: quote.timestamp && Number.isFinite(quote.timestamp) ? new Date(quote.timestamp).toISOString() : undefined }, { label: 'Current quote', value: String(quote.price), kind: 'provider', source: 'Polygon.io', asOf: quote.timestamp && Number.isFinite(quote.timestamp) ? new Date(quote.timestamp).toISOString() : undefined }, { label: 'Day price change (%)', value: String(quote.changePercent), kind: 'provider', source: 'Polygon.io', asOf: quote.timestamp && Number.isFinite(quote.timestamp) ? new Date(quote.timestamp).toISOString() : undefined }] : []}
                 dayLow={quote?.low ?? null} dayHigh={quote?.high ?? null} onTab={setActiveTab} />
             ) : (
@@ -579,6 +582,7 @@ export default function PublicStockView() {
       activeTab={activeTab}
       onTabChange={setActiveTab}
       tabs={isStock ? stockTabs : assetTabs}
+      headerCenter={isStock && activeTab === 'overview' ? <DecisionHeaderControls goal={stockGoal} onGoal={setStockGoal} holds={holdsStock} level={stockLevel} onLevel={setStockLevel} /> : undefined}
       onBack={() => navigate(-1)}
       quoteSource={isStock ? `Polygon.io · ${quote?.timestamp && Number.isFinite(quote.timestamp) ? new Date(quote.timestamp).toISOString() : 'time not supplied'}` : undefined}
       price={quote?.price}

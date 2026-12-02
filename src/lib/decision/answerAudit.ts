@@ -2,7 +2,7 @@ import type { QuestionContext, QuestionView } from './questionSets';
 import type { AuditStep } from './provenance';
 import { pct, usd } from './format';
 
-type Draft = Omit<QuestionView, 'audit'>;
+type Draft = Omit<QuestionView, 'audit' | 'label'>;
 type Scalars = Record<string, number | string | boolean | null | undefined>;
 const METRICS: Record<string, (keyof QuestionContext['metrics'])[]> = {
   business: ['roe', 'net_margin'], price: ['pe'], growth: ['revenue_growth', 'eps_growth'],
@@ -15,8 +15,8 @@ const METRICS: Record<string, (keyof QuestionContext['metrics'])[]> = {
 export function complete(c: QuestionContext, q: Draft, version: string, scalars: Scalars = {}, inherited: AuditStep[] = []): QuestionView {
   const last = c.bars.slice(-1)[0];
   const steps: AuditStep[] = [...inherited];
-  const add = (label: string, value: unknown, formula?: string, source = 'Polygon.io verified closes', kind: AuditStep['kind'] = 'calculated', asOf = last?.date) => {
-    steps.push({ label, value: value == null ? '—' : String(value), formula, source, kind, asOf });
+  const add = (label: string, value: unknown, formula?: string, source = 'Polygon.io verified closes', kind: AuditStep['kind'] = 'calculated', asOf: string | null | undefined = last?.date) => {
+    steps.push({ label, value: value == null ? '—' : String(value), formula, source, kind, asOf: asOf ?? undefined });
   };
   const settings = () => {
     add('Position amount', c.amount, undefined, c.amountDefault ? 'Default example amount (editable; not your saved account)' : 'Your settings', c.amountDefault ? 'calculated' : 'user', c.settingsUpdatedAt ?? undefined);
@@ -82,9 +82,9 @@ export function complete(c: QuestionContext, q: Draft, version: string, scalars:
   }
   if (q.id === 'catalyst' || q.id === 'changed') {
     const earnings = c.earningsAudit;
-    add('Next earnings date', c.nextEarnings, undefined, earnings?.source ?? 'Not available yet — stored calendar provider not recorded', 'provider', earnings?.fetchedAt ?? undefined);
-    add('Date confirmation', earnings?.confirmed == null ? 'Not supplied by provider' : earnings.confirmed ? 'Confirmed' : 'Estimated', undefined, earnings?.source ?? 'Not available yet', 'provider', earnings?.fetchedAt ?? undefined);
-    if (q.id === 'catalyst') add('Days until earnings', scalars.days, `round((earnings date at 00:00 UTC − ${c.computedAt ?? 'calculation time'}) ÷ 86,400,000)`, earnings?.source ?? 'Not available yet', 'calculated', earnings?.fetchedAt ?? undefined);
+    add('Next earnings date', c.nextEarnings, undefined, earnings?.source ?? 'Earnings calendar · provider not recorded', 'provider', earnings?.fetchedAt ?? null);
+    add('Date confirmation', earnings?.confirmed == null ? 'Not supplied by provider' : earnings.confirmed ? 'Confirmed' : 'Estimated', undefined, earnings?.source ?? 'Earnings calendar · provider not recorded', 'provider', earnings?.fetchedAt ?? null);
+    if (q.id === 'catalyst') add('Days until earnings', scalars.days, `round((earnings date at 00:00 UTC − ${c.computedAt ?? 'calculation time'}) ÷ 86,400,000)`, earnings?.source ?? 'Earnings calendar · provider not recorded', 'calculated', earnings?.fetchedAt ?? null);
     if (q.id === 'catalyst') {
       settings();
       add('Typical position move in dollars', scalars.typDollars, `${c.amount} × ${scalars.typ} ÷ 100`, 'Position amount × Polygon.io daily moves');
@@ -135,9 +135,18 @@ export function complete(c: QuestionContext, q: Draft, version: string, scalars:
     : factor ? 'Compare only available metrics with at least 10 sector peers. Count values below the stock plus half of ties. Average the comparison scores, then apply the grade thresholds. No missing metric is replaced with a value.'
     : q.id === 'fit' ? 'Value sized holdings at their latest closes, align shared trading dates, weight daily returns by holding value, then apply movement-based sizing and the labelled default concentration limits.'
     : 'Use the inputs above at full precision, apply the formulas in order, and round only the displayed result. Percentages of the stock price, position, and whole account are labelled separately. Historical moves are not forecasts.';
-  return { ...q, audit: { result: q.short, rule: q.answer, method,
+  return { ...q, label: answerLabel(q.id, c.level === 'pro'), audit: { result: q.short, rule: q.answer, method,
     verify: q.id === 'catalyst' || q.id === 'changed' ? `Check ${c.ticker}'s investor relations site for the earnings date. Compare the dated closes with a public historical quote site.` : factor ? 'Compare the annual revenue, net income and shareholders equity with the SEC annual filing for the named period. Download the peer inputs to repeat the rank calculation.' : 'Download the dated close prices, compare them with a public historical quote site, and use a calculator or spreadsheet to repeat the formulas. Check your saved amounts where labelled You.',
     methodVersion: version, computedAt: c.computedAt ?? new Date().toISOString(), steps,
     rows: [...steps.map(s => ({ label: s.label, value: s.value, formula: s.formula ?? '', kind: s.kind, source: s.source, asOf: s.asOf ?? '' })), ...peerRows, ...(q.id === 'fit' ? c.fit?.auditRows ?? [] : c.bars.map(b => ({ date: b.date, close: b.close, ...(b.volume != null ? { volume: b.volume } : {}), ...(b.open != null ? { open: b.open } : {}), ...(b.high != null ? { high: b.high } : {}), ...(b.low != null ? { low: b.low } : {}) })))],
   } };
+}
+/** Short labels shared by the answer navigation and its provenance-bearing answers. */
+export function answerLabel(id: string, pro: boolean): string {
+  const labels: Record<string, [string, string]> = {
+    trend: ['Price direction', 'Trend'], habit: ['Reliable pattern?', 'Edge'], catalyst: ['Big news soon?', 'Catalyst'], loss: ['Loss if wrong', 'Risk'], setup: ['Checks passed', 'Setup'],
+    business: ['Strong business?', 'Quality'], price: ['Fair price?', 'Valuation'], growth: ['Growing?', 'Growth'], swings: ['Swings OK?', 'Drawdown'], fit: ['Fits my portfolio?', 'Fit'],
+    reason: ['Reason still true?', 'Reason still true?'], sell: ['Sell rule hit?', 'Sell rule hit?'], size: ['Too big?', 'Too big?'], changed: ['What changed?', 'What changed?'],
+  };
+  return labels[id]?.[pro ? 1 : 0] ?? id;
 }

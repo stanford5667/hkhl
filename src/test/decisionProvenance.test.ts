@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { decisionOptions } from '@/lib/decision/goals';
+import { answerLabel } from '@/lib/decision/answerAudit';
 import { buildQuestions, type QuestionContext } from '@/lib/decision/questionSets';
 import { resolveMetrics } from '@/lib/metrics/resolveMetrics';
 import { scoreFactor } from '@/lib/evaluation/scoreFactors';
@@ -93,5 +95,69 @@ describe('number report access rules', () => {
   it('limits reading to server-validated administrators', () => {
     expect(sql).toMatch(/FOR SELECT TO authenticated USING \(\(select public\.has_role\(\(select auth\.uid\(\)\), 'admin'\)\)\)/);
     expect(sql).toContain('ENABLE ROW LEVEL SECURITY');
+  });
+});
+
+describe('earnings without recorded providers', () => {
+  it('retains the stored INTC Jan 20 date with thin quality and explicit unknown provider', () => {
+    const c = context(); c.nextEarnings = '2027-01-20'; c.earningsAudit = { source: null, fetchedAt: null, confirmed: null };
+    const q = buildQuestions('trade', c).find(q => q.id === 'catalyst');
+    expect(q?.quality).toBe('thin');
+    const date = q?.audit.steps.find(s => s.label === 'Next earnings date');
+    expect(date?.value).toBe('2027-01-20');
+    expect(date?.kind).toBe('provider');
+    expect(date?.source).toBe('Earnings calendar · provider not recorded');
+    expect(date?.asOf).toBeUndefined();
+  });
+  it('only marks the earnings date unavailable when no date exists', () => {
+    const q = buildQuestions('trade', context()).find(q => q.id === 'catalyst');
+    expect(q?.quality).toBe('none');
+    expect(q?.audit.steps.find(s => s.label === 'Next earnings date')?.value).toBe('—');
+  });
+});
+
+describe('decision identity across reading levels', () => {
+  it('keeps the stored take id while displaying Buy in plain mode and Take it in Pro', () => {
+    expect(decisionOptions('trade')[0].id).toBe('take');
+    expect(decisionOptions('trade', true)[0].id).toBe('take');
+    expect(decisionOptions('own')[0].id).toBe('buy');
+  });
+  it('assigns a distinct short answer label to every answer in both modes', () => {
+    for (const goal of ['own', 'trade', 'hold', 'learn'] as const) {
+      for (const level of ['intermediate', 'pro'] as const) {
+        const c = context(); c.level = level;
+        const qs = buildQuestions(goal, c);
+        expect(new Set(qs.map(q => q.label)).size).toBe(qs.length);
+        expect(qs.every(q => q.label === answerLabel(q.id, level === 'pro'))).toBe(true);
+      }
+    }
+  });
+});
+
+// Reading-level labels are intentional product rules, including persisted choice identity.
+describe('plain and Pro chip labels', () => {
+  it('uses Rising/Falling instead of Up/Down for the direction chip in plain modes', () => {
+    const c = context();
+    c.metrics.sma50 = { ...c.metrics.sma50, value: 80, asOf: bars[299].date };
+    c.metrics.sma200 = { ...c.metrics.sma200, value: 90, asOf: bars[299].date };
+    for (const level of ['beginner', 'intermediate', 'pro'] as const) {
+      c.level = level;
+      expect(buildQuestions('trade', c)[0].chip).toBe(level === 'pro' ? 'Down' : 'Falling');
+    }
+    c.price = 100; c.level = 'intermediate';
+    expect(buildQuestions('trade', c)[0].chip).toBe('Rising');
+  });
+  it('shows the earnings date in plain modes and days in Pro even beyond 21 days', () => {
+    const c = context(); c.nextEarnings = '2027-01-20';
+    for (const level of ['beginner', 'intermediate', 'pro'] as const) {
+      c.level = level;
+      expect(buildQuestions('trade', c).find(q => q.id === 'catalyst')?.chip).toBe(level === 'pro' ? '49 days' : 'Jan 20');
+    }
+  });
+  it('uses the requested plain/Pro navigation labels and Buy/Take it without changing take', () => {
+    expect(['trend', 'habit', 'catalyst', 'loss', 'setup'].map(id => answerLabel(id, false))).toEqual(['Price direction', 'Reliable pattern?', 'Big news soon?', 'Loss if wrong', 'Checks passed']);
+    expect(['trend', 'habit', 'catalyst', 'loss', 'setup'].map(id => answerLabel(id, true))).toEqual(['Trend', 'Edge', 'Catalyst', 'Risk', 'Setup']);
+    expect(decisionOptions('trade')[0]).toEqual({ id: 'take', label: 'Buy', meaning: 'With my sell-if price set' });
+    expect(decisionOptions('trade', true)[0].label).toBe('Take it');
   });
 });

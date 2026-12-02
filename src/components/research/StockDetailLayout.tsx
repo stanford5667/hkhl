@@ -79,8 +79,7 @@ export function StockDetailLayout({
               <p className="mt-1 truncate text-sm text-muted-foreground">{[companyName, sector].filter(Boolean).join(' · ')}</p>
             </div>
           </div>
-          {headerCenter && <div className="min-w-0 flex-1">{headerCenter}</div>}
-          <div className="ml-auto flex items-center gap-4">
+          <div className={cn("flex items-center gap-4", headerCenter ? "ml-auto lg:ml-0" : "ml-auto")}>
             {price != null && (
               <div className="text-right">
                 <div className="text-xl font-semibold tabular-nums text-foreground">${price.toFixed(2)}</div>
@@ -90,7 +89,7 @@ export function StockDetailLayout({
                     {quoteSource ? <>{isPositive ? '+' : ''}{changePercent.toFixed(2)}% <span className="text-xs text-muted-foreground">{change != null && `${isPositive ? '+' : '−'}$${Math.abs(change).toFixed(2)}`}</span></> : <>{change != null && `${isPositive ? '+' : '−'}$${Math.abs(change).toFixed(2)} `}({isPositive ? '+' : ''}{changePercent.toFixed(2)}%)</>}
                   </div>
                 )}
-                {quoteSource && <p className="max-w-[240px] text-xs text-muted-foreground">Data provider · {quoteSource}</p>}
+                {quoteSource && <p className={cn("text-xs text-muted-foreground", headerCenter ? "max-w-[160px]" : "max-w-[240px]")}>Data provider · {quoteSource}</p>}
               </div>
             )}
           {(onWatch || onAddToPortfolio) && <div className="grid w-[260px] grid-cols-2 gap-2">
@@ -106,6 +105,7 @@ export function StockDetailLayout({
             )}
           </div>}
           </div>
+          {headerCenter && <div className="min-w-0 basis-full xl:ml-auto xl:flex-1 xl:basis-0">{headerCenter}</div>}
         </div>
         <nav aria-label="Stock sections" className="overflow-x-auto scrollbar-hide px-3 pb-3 md:px-4">
           <div className="mx-auto grid min-w-max max-w-[1200px] gap-2 md:min-w-0" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(136px, 1fr))` }}>
