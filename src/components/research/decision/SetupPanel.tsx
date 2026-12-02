@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { AMOUNT_CHIPS, AMOUNT_MAX, DROP_CHIPS, GOALS, validAmount, type Goal } from '@/lib/decision/goals';
@@ -6,10 +7,13 @@ import { FOCUS, PRIMARY, SELECTED, TILE, UNSELECTED, radioKeys, rove } from './u
 import { StepHeading } from './StepHeading';
 
 /** "Your setup": goal, amount and drop limit. Opened from the step list's Edit; not a gate. */
-export function SetupPanel({ ticker, goal, holds, amount, limit, onGoal, onChange, onDone }: {
-  ticker: string; goal: Goal; holds: boolean; amount: number; limit: number;
-  onGoal: (g: Goal) => void; onChange: (p: { amount?: number; limit?: number }) => void; onDone: () => void;
+export function SetupPanel({ ticker, goal, holds, amount, limit, accountSize, onGoal, onChange, onDone }: {
+  ticker: string; goal: Goal; holds: boolean; amount: number; limit: number; accountSize?: number | null;
+  onGoal: (g: Goal) => void; onChange: (p: { amount?: number; limit?: number; accountSize?: number | null }) => void; onDone: () => void;
 }) {
+  const [accountText, setAccountText] = useState(accountSize == null ? '' : String(accountSize));
+  const account = Number(accountText);
+  const accountOk = accountText === '' || (Number.isFinite(account) && account > 0 && account <= 1_000_000_000_000);
   const [text, setText] = useState(amount.toLocaleString('en-US'));
   const typed = Number(text.replace(/[^0-9.]/g, ''));
   const ok = text.trim() !== '' && validAmount(typed);
@@ -57,11 +61,15 @@ export function SetupPanel({ ticker, goal, holds, amount, limit, onGoal, onChang
           </div>
         </div>
       </div>
+      <div className="mt-5"><label htmlFor="setup-account" className="text-sm font-medium">Account size (optional)</label>
+        <input id="setup-account" inputMode="decimal" value={accountText} aria-invalid={!accountOk} className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onChange={e => { setAccountText(e.target.value); const n = Number(e.target.value); if (e.target.value === '') onChange({ accountSize: null }); else if (Number.isFinite(n) && n > 0 && n <= 1_000_000_000_000) onChange({ accountSize: n }); }} />
+        {!accountOk && <p className="text-xs text-destructive">Enter a positive account size</p>}
+      </div>
       <p className="mt-6 text-center text-xl font-semibold text-foreground" aria-live="polite">
         {ok ? `${usd(amount)} could fall to ${usd(amount * (1 - limit / 100))} and you'd hold` : 'Enter an amount'}
       </p>
       <div className="mt-auto flex justify-end pt-6">
-        <button type="button" onClick={onDone} disabled={!ok} className={PRIMARY}>Done →</button>
+        <Button onClick={onDone} disabled={!ok || !accountOk} className={PRIMARY}>Done →</Button>
       </div>
     </div>
   );

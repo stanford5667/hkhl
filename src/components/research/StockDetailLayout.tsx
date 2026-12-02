@@ -41,6 +41,7 @@ interface StockDetailLayoutProps {
   sector?: string;
   /** Optional middle slot of the header row (e.g. the goal switch on the stock Overview). */
   headerCenter?: ReactNode;
+  quoteSource?: string;
 }
 
 export function StockDetailLayout({
@@ -58,9 +59,9 @@ export function StockDetailLayout({
   isWatching,
   onAddToPortfolio,
   sector,
-  headerCenter,
+  headerCenter, quoteSource,
 }: StockDetailLayoutProps) {
-  const isPositive = (change || 0) >= 0;
+  const isPositive = (changePercent ?? change ?? 0) >= 0;
   const btn = 'inline-flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border px-2 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
   return (
@@ -86,9 +87,10 @@ export function StockDetailLayout({
                 {changePercent != null && (
                   <div className={cn('inline-flex items-center gap-0.5 text-sm font-medium tabular-nums', isPositive ? 'text-success' : 'text-destructive')}>
                     {isPositive ? <TrendingUp className="h-3.5 w-3.5" aria-hidden /> : <TrendingDown className="h-3.5 w-3.5" aria-hidden />}
-                    {change != null && `${isPositive ? '+' : '−'}$${Math.abs(change).toFixed(2)} `}({isPositive ? '+' : ''}{changePercent.toFixed(2)}%)
+                    {quoteSource ? <>{isPositive ? '+' : ''}{changePercent.toFixed(2)}% <span className="text-xs text-muted-foreground">{change != null && `${isPositive ? '+' : '−'}$${Math.abs(change).toFixed(2)}`}</span></> : <>{change != null && `${isPositive ? '+' : '−'}$${Math.abs(change).toFixed(2)} `}({isPositive ? '+' : ''}{changePercent.toFixed(2)}%)</>}
                   </div>
                 )}
+                {quoteSource && <p className="max-w-[240px] text-xs text-muted-foreground">Data provider · {quoteSource}</p>}
               </div>
             )}
           {(onWatch || onAddToPortfolio) && <div className="grid w-[260px] grid-cols-2 gap-2">
@@ -137,7 +139,7 @@ export const DEFAULT_STOCK_TABS: StockDetailTab[] = [
   { id: 'news', label: 'News', icon: Newspaper, question: 'What changed?' },
   { id: 'sec', label: 'Filings', icon: FileText, question: 'What is reported?' },
   { id: 'backtest', label: 'Backtest', icon: Beaker, question: 'Would a rule work?' },
-  { id: 'quant-lab', label: 'Trading Lab', icon: FlaskConical, question: 'Repeatable habits?' },
+  { id: 'quant-lab', label: 'Trading Lab', icon: FlaskConical, question: 'Any reliable patterns?' },
   { id: 'analyst-social', label: 'Analyst & Social', icon: MessageCircle, question: 'What do others say?' },
 ];
 

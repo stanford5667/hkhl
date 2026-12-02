@@ -25,3 +25,6 @@
 
 - SEC ratios (revenue growth, net margin, ROE) come only from `secRatios` in `_shared/evaluationMath.ts`, tested against INTC filings, so they can't drift to the wrong field.
 - Question status chips are text (`QuestionView.chip`), tone from `status`; colour never carries meaning alone.
+- Stock answer audits capture the same builder/resolver inputs and outputs, with per-answer method versions; never recalculate a parallel answer for provenance.
+- Preserve provider identity and supplied timestamps through price, SEC, earnings and preference paths; leave unknown timestamps/providers explicit instead of inferring them.
+- Number reports permit authenticated self-inserts and administrator reads only; CSV exports escape spreadsheet formulas.

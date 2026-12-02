@@ -14,7 +14,7 @@ const UNUSABLE = new Set(['', 'Unknown', 'Other']);
 const CACHE_MS = 24 * 3600 * 1000;
 const PEERS = 30;
 
-async function tickerValues(ticker: string, apiKey: string, from: string, to: string, sec: SecYearPair | null, ciks: Map<string, number>): Promise<Values> {
+async function tickerValues(ticker: string, apiKey: string, from: string, to: string, sec: SecYearPair | null, ciks: Map<string, number>, audit?: Record<string, unknown>): Promise<Values> {
   const bars = await fetchDailyCloses(ticker, from, to, apiKey);
   const rets = dailyReturns(bars);
   const price = bars.at(-1)?.close ?? null;
@@ -22,6 +22,8 @@ async function tickerValues(ticker: string, apiKey: string, from: string, to: st
   const g = (m?: Map<number, number>) => (cik != null && m?.has(cik) ? m.get(cik)! : null);
   const eps = g(sec?.eps), epsPrev = g(sec?.epsPrev), rev = g(sec?.rev), revPrev = g(sec?.revPrev), ni = g(sec?.ni), eq = g(sec?.equity);
   const growth = (a: number | null, b: number | null) => (a != null && b != null && b > 0 ? a / b - 1 : null);
+  if (audit) Object.assign(audit, { source: 'SEC EDGAR XBRL annual frames', period: sec ? `CY${sec.year} annual; equity CY${sec.year}Q4` : null,
+    year: sec?.year ?? null, rev, revPrev, ni, equity: eq, eps, epsPrev, price, priceDate: bars.at(-1)?.date ?? null });
   return {
     pe: price && eps && eps > 0 ? price / eps : null,
     ...secRatios({ rev, revPrev, ni, equity: eq }),
@@ -41,7 +43,7 @@ async function peHistory(ticker: string, apiKey: string, ciks: Map<string, numbe
   const bars = await fetchDailyCloses(ticker, eps.at(-1)!.end, new Date().toISOString().slice(0, 10), apiKey);
   return eps.map(f => {
     const bar = bars.find(b => b.date >= f.end);
-    return bar && f.eps > 0 ? { endDate: f.end, eps: f.eps, pe: bar.close / f.eps } : null;
+    return bar && f.eps > 0 ? { endDate: f.end, eps: f.eps, price: bar.close, priceDate: bar.date, pe: bar.close / f.eps } : null;
   }).filter(Boolean);
 }
 
@@ -61,7 +63,9 @@ Deno.serve(async (req) => {
   const from = fromD.toISOString().slice(0, 10);
 
   const [sec, ciks] = await Promise.all([secYearPair(), tickerCikMap()]);
-  const [own, history] = await Promise.all([tickerValues(ticker, apiKey, from, to, sec, ciks), peHistory(ticker, apiKey, ciks)]);
+  const fundamentalInputs: Record<string, unknown> = {};
+  const fetchedAt = new Date().toISOString();
+  const [own, history] = await Promise.all([tickerValues(ticker, apiKey, from, to, sec, ciks, fundamentalInputs), peHistory(ticker, apiKey, ciks)]);
   // Current P/E on the latest fiscal-year EPS, for comparing with the stock's own history.
   const lastClose = (await fetchDailyCloses(ticker, new Date(Date.now() - 10 * 864e5).toISOString().slice(0, 10), to, apiKey)).at(-1)?.close ?? null;
   const latest = history[0] as { eps: number } | undefined;
@@ -71,7 +75,7 @@ Deno.serve(async (req) => {
   const aligned = alignedReturns({ c: candBars, m: spyBars });
   (own as Record<string, number | null>).beta_1y = betaOf(aligned.c ?? [], aligned.m ?? []);
   if (UNUSABLE.has(sector)) {
-    return json({ available: false, sector: sector || null, reason: 'This stock has no sector classification in our universe, so peer comparison is unavailable.', own, peHistory: history, currentPe });
+    return json({ available: false, sector: sector || null, reason: 'This stock has no sector classification in our universe, so peer comparison is unavailable.', own, fundamentalInputs, fetchedAt, peHistory: history, currentPe });
   }
 
   const { data: cached } = await admin.from('sector_peer_stats').select('metric, peer_count, sorted_values, as_of').eq('sector', sector);
@@ -92,5 +96,5 @@ Deno.serve(async (req) => {
     });
     await admin.from('sector_peer_stats').upsert(rows, { onConflict: 'sector,metric' });
   }
-  return json({ available: true, sector, own, peHistory: history, currentPe, stats, fundamentalsYear: sec?.year ?? null });
+  return json({ available: true, sector, own, fundamentalInputs, fetchedAt, peHistory: history, currentPe, stats, fundamentalsYear: sec?.year ?? null });
 });

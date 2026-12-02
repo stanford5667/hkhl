@@ -15,6 +15,20 @@
       "when": 1796028139232,
       "tag": "0001_decision_flow",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796187920922,
+      "tag": "0002_stock_data_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796187962533,
+      "tag": "0003_stock_account_size_setting",
+      "breakpoints": true
     }
   ]
 }

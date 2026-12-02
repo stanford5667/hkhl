@@ -40,8 +40,8 @@ export const DECISIONS: Record<Goal, { id: string; label: string; meaning: strin
     { id: 'pass', label: 'Pass', meaning: 'Not for me now' },
   ],
   trade: [
-    { id: 'take', label: 'Take it', meaning: 'With my stop set' },
-    { id: 'watch', label: 'Watch', meaning: 'Wait for a setup' },
+    { id: 'take', label: 'Take it', meaning: 'With my sell price set' },
+    { id: 'watch', label: 'Watch', meaning: 'Check again later' },
     { id: 'pass', label: 'Pass', meaning: 'Skip it' },
   ],
   hold: [

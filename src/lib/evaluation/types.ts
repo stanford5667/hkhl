@@ -5,10 +5,12 @@ export type Band = 'high' | 'typical' | 'low';
 
 export interface PeerStatsResponse {
   available: boolean;
+  fetchedAt?: string;
+  fundamentalInputs?: { source: string; period: string | null; year: number | null; rev: number | null; revPrev: number | null; ni: number | null; equity: number | null; eps: number | null; epsPrev: number | null; price: number | null; priceDate: string | null };
   sector: string | null;
   reason?: string;
   own: Partial<Record<PeerMetric | 'beta_1y', number | null>>;
-  peHistory: { endDate: string; eps: number; pe: number }[];
+  peHistory: { endDate: string; eps: number; pe: number; price?: number; priceDate?: string }[];
   currentPe: number | null;
   stats?: Partial<Record<PeerMetric, { peerCount: number; values: number[]; asOf: string }>>;
   fundamentalsYear?: number | null;

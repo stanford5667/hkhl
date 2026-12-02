@@ -55,6 +55,7 @@ interface TickerDetails {
 }
 
 interface StockQuote {
+  timestamp?: number;
   price: number;
   change: number;
   changePercent: number;
@@ -189,7 +190,7 @@ export default function PublicStockView() {
   const { goal: stockGoal } = useStockGoal(ticker || '');
   // Stocks: six section tabs; Decide holds the guided flow and its subtitle follows the goal.
   const stockTabs = useMemo(() => {
-    const sub: Record<string, string> = { sec: 'What was reported?', 'quant-lab': 'Any repeatable habits?' };
+    const sub: Record<string, string> = { sec: 'What was reported?', 'quant-lab': 'Any reliable patterns?' };
     return assetTabs.filter(t => ['overview', 'financials', 'news', 'sec', 'backtest', 'quant-lab'].includes(t.id))
       .map(t => t.id === 'overview' ? { ...t, label: 'Decide', question: GOALS.find(g => g.id === stockGoal)?.tab ?? 'Should I own it?' } : { ...t, question: sub[t.id] ?? t.question });
   }, [assetTabs, stockGoal]);
@@ -314,6 +315,7 @@ export default function PublicStockView() {
       if (data) {
         setQuote({
           price: data.price,
+          timestamp: data.timestamp,
           change: data.change,
           changePercent: data.changePercent,
           open: data.open,
@@ -441,6 +443,7 @@ export default function PublicStockView() {
               <TabLoader />
             ) : isStock ? (
               <DecisionOverview ticker={ticker} sector={details?.sector} price={quote?.price ?? null}
+                quoteInputs={quote ? [{ label: 'Day high / low', value: `${quote.high} / ${quote.low}`, kind: 'provider', source: 'Polygon.io', asOf: quote.timestamp && Number.isFinite(quote.timestamp) ? new Date(quote.timestamp).toISOString() : undefined }, { label: 'Current quote', value: String(quote.price), kind: 'provider', source: 'Polygon.io', asOf: quote.timestamp && Number.isFinite(quote.timestamp) ? new Date(quote.timestamp).toISOString() : undefined }, { label: 'Day price change (%)', value: String(quote.changePercent), kind: 'provider', source: 'Polygon.io', asOf: quote.timestamp && Number.isFinite(quote.timestamp) ? new Date(quote.timestamp).toISOString() : undefined }] : []}
                 dayLow={quote?.low ?? null} dayHigh={quote?.high ?? null} onTab={setActiveTab} />
             ) : (
               <ALAOverviewTab
@@ -577,6 +580,7 @@ export default function PublicStockView() {
       onTabChange={setActiveTab}
       tabs={isStock ? stockTabs : assetTabs}
       onBack={() => navigate(-1)}
+      quoteSource={isStock ? `Polygon.io · ${quote?.timestamp && Number.isFinite(quote.timestamp) ? new Date(quote.timestamp).toISOString() : 'time not supplied'}` : undefined}
       price={quote?.price}
       change={quote?.change}
       changePercent={quote?.changePercent}

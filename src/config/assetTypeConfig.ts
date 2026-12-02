@@ -288,7 +288,7 @@ export function getTabsForAssetType(assetInfo: AssetTypeInfo): AssetTab[] {
   tabs.push({ id: 'news', label: 'News', icon: Newspaper, question: 'What changed?' });
   if (assetInfo.hasSECFilings) tabs.push({ id: 'sec', label: 'Filings', icon: FileText, question: 'What is reported?' });
   tabs.push({ id: 'backtest', label: 'Backtest', icon: Beaker, question: 'Would a rule work?' });
-  tabs.push({ id: 'quant-lab', label: 'Trading Lab', icon: FlaskConical, question: 'Repeatable habits?' });
+  tabs.push({ id: 'quant-lab', label: 'Trading Lab', icon: FlaskConical, question: assetInfo.category === 'stock' ? 'Any reliable patterns?' : 'Repeatable habits?' });
   if (assetInfo.hasAnalystRatings) tabs.push({ id: 'analyst-social', label: 'Analyst & Social', icon: MessageCircle, question: 'What do others say?' });
   return tabs;
 }

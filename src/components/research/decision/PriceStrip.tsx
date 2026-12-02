@@ -10,14 +10,14 @@ import { FOCUS, SELECTED, TILE, UNSELECTED, radioKeys, rove } from './ui';
 
 type Range = '1M' | '3M' | '6M' | '1Y' | '5Y' | 'since';
 type Interval = 'D' | 'W' | 'M';
-type Candle = { date: string; open: number; high: number; low: number; close: number; volume: number };
+type Candle = { date: string; open: number; high: number; low: number; close: number; volume: number | null };
 
 const toTime = (d: string) => (Date.parse(`${d}T00:00:00Z`) / 1000) as UTCTimestamp;
 const MONTHS: Record<Exclude<Range, 'since'>, number> = { '1M': 1, '3M': 3, '6M': 6, '1Y': 12, '5Y': 60 };
 
 /** Groups daily bars into weekly or monthly candles. */
 function aggregate(bars: PriceBar[], interval: Interval): Candle[] {
-  const daily = bars.map(b => ({ date: b.date, open: b.open ?? b.close, high: b.high ?? b.close, low: b.low ?? b.close, close: b.close, volume: b.volume ?? 0 }));
+  const daily: Candle[] = bars.flatMap(b => b.open != null && b.high != null && b.low != null ? [{ date: b.date, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume ?? null }] : []);
   if (interval === 'D') return daily;
   const key = (d: string) => {
     if (interval === 'M') return d.slice(0, 7);
@@ -28,7 +28,7 @@ function aggregate(bars: PriceBar[], interval: Interval): Candle[] {
   for (const b of daily) {
     const kk = key(b.date), last = out[out.length - 1];
     if (kk !== k || !last) { out.push({ ...b }); k = kk; }
-    else { last.high = Math.max(last.high, b.high); last.low = Math.min(last.low, b.low); last.close = b.close; last.volume += b.volume; }
+    else { last.high = Math.max(last.high, b.high); last.low = Math.min(last.low, b.low); last.close = b.close; last.volume = last.volume == null || b.volume == null ? null : last.volume + b.volume; }
   }
   return out;
 }
@@ -48,7 +48,7 @@ export function PriceStrip(props: {
   const box = 'rounded-2xl border border-border bg-card p-4 md:p-6';
   if (props.loading) return <section aria-label="Stock price chart" aria-busy="true" className={box}><Skeleton className="h-5 w-2/3" /><Skeleton className="mt-4 h-[280px]" /></section>;
   if (props.error || !props.bars.length) {
-    return <section aria-label="Stock price chart" className={box}><p className="text-sm text-muted-foreground">{props.error ? 'The price chart couldn\'t load. Reload the page to try again.' : 'No price history is available for this stock yet.'}</p></section>;
+    return <section aria-label="Stock price chart" className={box}><p className="text-sm text-muted-foreground">{props.error ? 'The price chart couldn\'t load. Reload the page to try again.' : '— · Not available yet'}</p></section>;
   }
   return <Chart {...props} />;
 }
@@ -78,7 +78,7 @@ function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price }: Parameter
       handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true },
       handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true },
     });
-    const c = chart.addCandlestickSeries({ upColor: '#16a34a', downColor: '#dc2626', borderVisible: false, wickUpColor: '#16a34a', wickDownColor: '#dc2626' });
+    const c = chart.addCandlestickSeries({ upColor: css('--success'), downColor: css('--destructive'), borderVisible: false, wickUpColor: css('--success'), wickDownColor: css('--destructive') });
     const s = chart.addLineSeries({ color: css('--warning'), lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
     const v = chart.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
     chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
@@ -90,7 +90,7 @@ function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price }: Parameter
   useEffect(() => {
     const sr = series.current; if (!sr) return;
     sr.c.setData(candles.map(b => ({ time: toTime(b.date), open: b.open, high: b.high, low: b.low, close: b.close })));
-    sr.v.setData(candles.map(b => ({ time: toTime(b.date), value: b.volume, color: b.close >= b.open ? 'rgba(22,163,74,0.35)' : 'rgba(220,38,38,0.35)' })));
+    sr.v.setData(candles.flatMap(b => b.volume == null ? [] : [{ time: toTime(b.date), value: b.volume, color: css(b.close >= b.open ? '--success' : '--destructive') }]));
     const sma = smaSeries(candles, 50);
     sr.s.setData(candles.flatMap((b, i) => sma[i] == null ? [] : [{ time: toTime(b.date), value: sma[i] as number }]));
   }, [candles]);
@@ -117,7 +117,7 @@ function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price }: Parameter
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-base font-semibold text-foreground">{summary || 'Price history'}</p>
-          <p className="text-xs text-muted-foreground">Candles · 50-bar average · Volume · Scroll to zoom, drag to move</p>
+          <p className="text-xs text-muted-foreground">Candles · 50-bar average · Volume · Polygon.io</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div role="radiogroup" aria-label="Candle size" onKeyDown={radioKeys} className="flex gap-1">
@@ -148,7 +148,7 @@ function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price }: Parameter
           </div>
         ))}
       </dl>}
-      <p className="text-xs text-muted-foreground">Evidence: Polygon daily prices · {candles[0]?.date}–{candles[candles.length - 1]?.date}</p>
+      <p className="text-xs text-muted-foreground">Prices: Polygon.io · {interval === 'D' ? 'Daily' : interval === 'W' ? 'Weekly' : 'Monthly'}, through {bars[bars.length - 1]?.date} (close time not supplied)</p>
     </section>
   );
 }

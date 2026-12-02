@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -7,6 +7,9 @@ const corsHeaders = {
 };
 
 interface EarningsEvent {
+  source?: string;
+  fetchedAt?: string;
+  confirmed?: boolean | null;
   symbol: string;
   companyName: string;
   reportDate: string;
@@ -178,6 +181,8 @@ serve(async (req) => {
               symbol: item.symbol,
               companyName: item.symbol,
               reportDate: item.date,
+              source: 'FMP earnings calendar', fetchedAt: new Date().toISOString(),
+              confirmed: typeof item.confirmed === 'boolean' ? item.confirmed : null,
               fiscalPeriod: item.fiscalDateEnding ? `Q${Math.ceil((new Date(item.fiscalDateEnding).getMonth() + 1) / 3)}` : 'Q1',
               fiscalYear: item.fiscalDateEnding ? new Date(item.fiscalDateEnding).getFullYear() : new Date().getFullYear(),
               epsEstimate: item.epsEstimated,
@@ -251,6 +256,8 @@ serve(async (req) => {
               symbol: item.symbol,
               companyName: item.symbol,
               reportDate: item.date,
+              source: 'Finnhub earnings calendar', fetchedAt: new Date().toISOString(),
+              confirmed: typeof item.confirmed === 'boolean' ? item.confirmed : null,
               fiscalPeriod: `Q${item.quarter || 1}`,
               fiscalYear: item.year || new Date().getFullYear(),
               epsEstimate: item.epsEstimate,
@@ -340,6 +347,7 @@ serve(async (req) => {
                 symbol: pair.symbol,
                 companyName: pair.symbol,
                 reportDate,
+                source: 'Yahoo Finance via Firecrawl', fetchedAt: new Date().toISOString(), confirmed: null,
                 fiscalPeriod: 'Q1',
                 fiscalYear: new Date().getFullYear(),
                 timeOfDay: 'DMT',
@@ -407,6 +415,7 @@ serve(async (req) => {
       symbol: e.symbol,
       company_name: e.companyName,
       report_date: e.reportDate,
+      data_source: e.source ?? null, source_fetched_at: e.fetchedAt ?? null, date_confirmed: e.confirmed ?? null,
       fiscal_period: e.fiscalPeriod,
       fiscal_year: e.fiscalYear,
       eps_estimate: e.epsEstimate,

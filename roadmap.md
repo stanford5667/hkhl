@@ -1,4 +1,8 @@
 # Roadmap
+## Stock number audits
+- [x] Trace answer inputs and calculations; use plain language and percentage-first losses
+- [x] Add math view, CSV, source table, and authenticated problem reports
+- [x] Verify calculations, access rules, and desktop/mobile stock flows (holding-goal browser checks unavailable: INTC not owned)
 ## Second pass (not started)
 - Re-check notifications (email/in-app) for decisions whose `recheck_at` is due; today they only show on the page
 - Investor Policy Statement editor replacing default 10%/25% limits ("Set your own" links to the investment plan for now)

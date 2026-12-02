@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button';
+import { SourceBadge, auditSourceLine } from './AuditView';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -10,6 +12,7 @@ import { FOCUS, OUTLINE, PRIMARY, TILE } from './ui';
 import { StepHeading } from './StepHeading';
 
 interface Props {
+  onAudit: () => void; onAccount: () => void; accountMissing: boolean;
   q: QuestionView; index: number; total: number; prevLabel: string | null; nextLabel: string; crumb: string[]; autoFocus: boolean;
   onPrev: () => void; onNext: () => void; onTab: (tab: string) => void;
   learn: boolean; guess: number | undefined; onGuess: (i: number) => void;
@@ -32,7 +35,7 @@ export function QuestionStep(p: Props) {
         <div className="mt-6 space-y-3">
           <p className="text-xl font-semibold text-foreground">Your turn first: {q.title.replace(/\?$/, '')}?</p>
           <div role="radiogroup" aria-label="Your answer" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {q.learn!.options.map((o, i) => (
+            {q.learn?.options.map((o, i) => (
               <button key={o} type="button" role="radio" aria-checked={false} onClick={() => p.onGuess(i)} className={cn(OUTLINE, 'h-auto min-h-12 whitespace-normal py-2')}>{o}</button>
             ))}
           </div>
@@ -46,12 +49,12 @@ export function QuestionStep(p: Props) {
                 : `You said "${q.learn.options[p.guess]}". The evidence points to "${q.learn.options[q.learn.correct]}".`}
             </p>
           )}
-          <p className="mt-4 text-xl font-semibold leading-snug text-foreground md:text-2xl">{q.answer}</p>
+          <p className="mt-4 text-xl font-semibold leading-snug text-foreground md:text-2xl">{q.short === '—' ? '— · Not available yet' : q.answer}</p>
           <div className="mt-4 grid grid-cols-2 gap-3">
             {q.tiles.map(t => (
               <div key={t.label} className={TILE}>
                 <div className="text-xs text-muted-foreground">{t.label}</div>
-                <div className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">{t.value}</div>
+                <div className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">{t.value}</div>{t.value === '—' && <p className="text-xs text-muted-foreground">Not available yet</p>}{t.secondary && <p className="text-xs text-muted-foreground">{t.secondary}</p>}
               </div>
             ))}
           </div>
@@ -70,6 +73,11 @@ export function QuestionStep(p: Props) {
               {q.link && <button type="button" onClick={() => p.onTab(q.link!.tab)} className="text-cta hover:underline">{q.link.label} →</button>}
               {q.lesson && <Link to={`/academy/lesson/${ACADEMY_LESSONS[q.lesson].id}`} className="text-cta hover:underline">Lesson: {ACADEMY_LESSONS[q.lesson].title}</Link>}
             </span>
+          </div>
+          <div className="mt-4 space-y-2 border-t border-border pt-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><SourceBadge kind={q.audit.steps.some(s => s.kind === 'calculated') ? 'calculated' : q.audit.steps.some(s => s.kind === 'provider') ? 'provider' : 'user'} /><span>{auditSourceLine(q.audit)}</span></div>
+            <Button variant="outline" size="sm" onClick={p.onAudit}>Check the math ▸</Button>
+            {p.accountMissing && <Button variant="link" className="h-auto whitespace-normal p-0 text-left text-xs" onClick={p.onAccount}>Add your account size to see this as % of your account</Button>}
           </div>
           {q.more && <button type="button" onClick={() => p.onTab(q.more!.tab)} className={cn('mt-3 self-start text-sm font-medium text-cta hover:underline', FOCUS)}>{q.more.label} →</button>}
         </>

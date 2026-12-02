@@ -7,7 +7,7 @@ import { useSizedHoldings } from '@/hooks/usePortfolioFit';
 import { chooseDefaultGoal, dropLimitFromQuestionnaire, isGoal, recheckDate, type Goal } from '@/lib/decision/goals';
 
 const GUEST_KEY = 'stock-page-prefs';
-interface Prefs { stock_goal: Goal | null; setup_amount_usd: number | null; drop_limit_pct: number | null }
+interface Prefs { stock_goal: Goal | null; setup_amount_usd: number | null; drop_limit_pct: number | null; account_size_usd?: number | null; updated_at?: string | null }
 
 /** Saved goal and setup values: Cloud for signed-in users, sessionStorage for guests. Prefills the drop limit from the questionnaire. */
 export function usePagePreferences() {
@@ -23,17 +23,17 @@ export function usePagePreferences() {
         return { prefs: (raw ? JSON.parse(raw) : { stock_goal: null, setup_amount_usd: null, drop_limit_pct: null }) as Prefs, horizon: null, tolerance: null };
       }
       const [{ data: prefs }, { data: elite }] = await Promise.all([
-        supabase.from('user_page_preferences').select('stock_goal, setup_amount_usd, drop_limit_pct').eq('user_id', user.id).maybeSingle(),
+        supabase.from('user_page_preferences').select('stock_goal, setup_amount_usd, drop_limit_pct, account_size_usd, updated_at').eq('user_id', user.id).maybeSingle(),
         supabase.from('elite_client_profiles').select('time_horizon, max_drawdown_tolerance').eq('user_id', user.id).maybeSingle(),
       ]);
       return {
-        prefs: { stock_goal: isGoal(prefs?.stock_goal) ? prefs!.stock_goal : null, setup_amount_usd: prefs?.setup_amount_usd ?? null, drop_limit_pct: prefs?.drop_limit_pct ?? null } as Prefs,
+        prefs: { stock_goal: isGoal(prefs?.stock_goal) ? prefs!.stock_goal : null, setup_amount_usd: prefs?.setup_amount_usd ?? null, drop_limit_pct: prefs?.drop_limit_pct ?? null, account_size_usd: prefs?.account_size_usd ?? null, updated_at: prefs?.updated_at ?? null } as Prefs,
         horizon: elite?.time_horizon ?? null, tolerance: elite?.max_drawdown_tolerance ?? null,
       };
     },
   });
   const save = useCallback(async (patch: Partial<Prefs>) => {
-    const next = { ...(q.data?.prefs ?? { stock_goal: null, setup_amount_usd: null, drop_limit_pct: null }), ...patch };
+    const next = { ...(q.data?.prefs ?? { stock_goal: null, setup_amount_usd: null, drop_limit_pct: null }), ...patch, updated_at: new Date().toISOString() };
     qc.setQueryData(key, { ...(q.data ?? { horizon: null, tolerance: null }), prefs: next });
     if (!user) { sessionStorage.setItem(GUEST_KEY, JSON.stringify(next)); return; }
     await supabase.from('user_page_preferences').upsert({ user_id: user.id, ...next, updated_at: new Date().toISOString() });
@@ -45,6 +45,10 @@ export function usePagePreferences() {
     horizon: q.data?.horizon ?? null,
     amount: prefs?.setup_amount_usd ?? 1000,
     limit: prefs?.drop_limit_pct ?? dropLimitFromQuestionnaire(q.data?.tolerance),
+    accountSize: prefs?.account_size_usd ?? null,
+    updatedAt: prefs?.updated_at ?? null,
+    amountDefault: prefs?.setup_amount_usd == null,
+    limitDefault: prefs?.drop_limit_pct == null && q.data?.tolerance == null,
     save,
   };
 }
@@ -93,8 +97,8 @@ export function useNextEarnings(ticker: string) {
     staleTime: 6 * 3600 * 1000,
     queryFn: async () => {
       const today = new Date().toISOString().slice(0, 10);
-      const { data } = await supabase.from('earnings_calendar').select('report_date').eq('symbol', ticker).gte('report_date', today).order('report_date').limit(1).maybeSingle();
-      return (data?.report_date as string | undefined) ?? null;
+      const { data } = await supabase.from('earnings_calendar').select('report_date, data_source, source_fetched_at, date_confirmed, updated_at').eq('symbol', ticker).gte('report_date', today).order('report_date').limit(1).maybeSingle();
+      return data ?? null;
     },
   });
 }

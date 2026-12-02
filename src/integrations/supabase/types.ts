@@ -1711,6 +1711,37 @@ export type Database = {
         }
         Relationships: []
       }
+      data_reports: {
+        Row: {
+          answer_id: string
+          created_at: string
+          id: string
+          note: string
+          ticker: string
+          user_id: string | null
+          value_shown: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer_id: string
+          created_at?: string
+          id?: string
+          note: string
+          ticker: string
+          user_id?: string | null
+          value_shown: string
+        }
+        Update: {
+          answer_id?: string
+          created_at?: string
+          id?: string
+          note?: string
+          ticker?: string
+          user_id?: string | null
+          value_shown?: string
+        }
+        Relationships: []
+      }
       data_sync_log: {
         Row: {
           bars_inserted: number | null
@@ -2057,6 +2088,8 @@ export type Database = {
           analyst_count: number | null
           company_name: string | null
           created_at: string | null
+          data_source: string | null
+          date_confirmed: boolean | null
           eps_actual: number | null
           eps_estimate: number | null
           eps_surprise_pct: number | null
@@ -2069,6 +2102,7 @@ export type Database = {
           revenue_actual: number | null
           revenue_estimate: number | null
           revenue_surprise_pct: number | null
+          source_fetched_at: string | null
           symbol: string
           time_of_day: string | null
           updated_at: string | null
@@ -2079,6 +2113,8 @@ export type Database = {
           analyst_count?: number | null
           company_name?: string | null
           created_at?: string | null
+          data_source?: string | null
+          date_confirmed?: boolean | null
           eps_actual?: number | null
           eps_estimate?: number | null
           eps_surprise_pct?: number | null
@@ -2091,6 +2127,7 @@ export type Database = {
           revenue_actual?: number | null
           revenue_estimate?: number | null
           revenue_surprise_pct?: number | null
+          source_fetched_at?: string | null
           symbol: string
           time_of_day?: string | null
           updated_at?: string | null
@@ -2100,6 +2137,8 @@ export type Database = {
           analyst_count?: number | null
           company_name?: string | null
           created_at?: string | null
+          data_source?: string | null
+          date_confirmed?: boolean | null
           eps_actual?: number | null
           eps_estimate?: number | null
           eps_surprise_pct?: number | null
@@ -2112,6 +2151,7 @@ export type Database = {
           revenue_actual?: number | null
           revenue_estimate?: number | null
           revenue_surprise_pct?: number | null
+          source_fetched_at?: string | null
           symbol?: string
           time_of_day?: string | null
           updated_at?: string | null
@@ -7334,6 +7374,7 @@ export type Database = {
       }
       user_page_preferences: {
         Row: {
+          account_size_usd: number | null
           drop_limit_pct: number | null
           setup_amount_usd: number | null
           stock_goal: string | null
@@ -7342,6 +7383,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account_size_usd?: number | null
           drop_limit_pct?: number | null
           setup_amount_usd?: number | null
           stock_goal?: string | null
@@ -7349,6 +7391,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          account_size_usd?: number | null
           drop_limit_pct?: number | null
           setup_amount_usd?: number | null
           stock_goal?: string | null

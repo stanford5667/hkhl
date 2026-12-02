@@ -1,4 +1,5 @@
 import { percentileRank } from '../../../supabase/functions/_shared/evaluationMath';
+import type { AuditStep } from '@/lib/decision/provenance';
 import { MIN_PEERS, type Band, type FactorId, type Grade, type PeerMetric, type PeerStatsResponse } from './types';
 
 /** Higher-is-better direction for each metric (false = lower is better). */
@@ -24,6 +25,7 @@ export interface MetricScore {
   goodness: number;
   peerCount: number;
   band: Band;
+  auditSteps?: AuditStep[];
 }
 
 export interface FactorScore {
@@ -55,7 +57,14 @@ export function scoreMetric(metric: PeerMetric, data: PeerStatsResponse | null |
   const percentile = percentileRank(stat.values, value);
   if (percentile == null) return null;
   const goodness = HIGHER_IS_BETTER[metric] ? percentile : 100 - percentile;
-  return { metric, value, percentile, goodness, peerCount: stat.peerCount, band: bandFromPercentile(percentile) };
+  const below = stat.values.filter(x => x < value).length, equal = stat.values.filter(x => x === value).length;
+  const source = `SEC EDGAR XBRL annual frames${metric === 'pe' ? ' + Polygon.io' : ''}`;
+  return { metric, value, percentile, goodness, peerCount: stat.peerCount, band: bandFromPercentile(percentile), auditSteps: [
+    { label: `${metric}: peers checked`, value: String(stat.peerCount), kind: 'provider', source, asOf: stat.asOf },
+    { label: `${metric}: peers below / equal`, value: `${below} / ${equal}`, kind: 'calculated', source, asOf: stat.asOf },
+    { label: `${metric}: rank (%)`, value: String(percentile), kind: 'calculated', source, asOf: stat.asOf, formula: `(${below} + ${equal} ÷ 2) ÷ ${stat.values.length} × 100` },
+    { label: `${metric}: comparison score`, value: String(goodness), kind: 'calculated', source, asOf: stat.asOf, formula: HIGHER_IS_BETTER[metric] ? `${percentile} (higher is higher-ranked)` : `100 − ${percentile}` },
+  ] };
 }
 
 export function scoreFactor(factor: FactorId, data: PeerStatsResponse | null | undefined): FactorScore {
