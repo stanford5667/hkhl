@@ -24,7 +24,7 @@ export function tickerCikMap(): Promise<Map<string, number>> {
   });
 }
 
-async function frame(concept: string, unit: string, period: string): Promise<Map<number, number>> {
+export async function frame(concept: string, unit: string, period: string): Promise<Map<number, number>> {
   return cached(`${concept}/${period}`, async () => {
     const j = await getJson(`https://data.sec.gov/api/xbrl/frames/us-gaap/${concept}/${unit}/${period}.json`);
     const m = new Map<number, number>();

@@ -30,9 +30,15 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import { CARD, CHIP, FOCUS, SELECTED, UNSELECTED } from './ui';
 
 export const SECTION_TABS = [
-  { id: 'overview', label: 'Chart' }, { id: 'financials', label: 'Financials' }, { id: 'news', label: 'News' },
-  { id: 'sec', label: 'Filings' }, { id: 'backtest', label: 'Backtest' }, { id: 'quant-lab', label: 'Trading Lab' },
+  { id: 'overview', label: 'Chart' }, { id: 'business', label: 'Business' }, { id: 'themes', label: 'Themes' }, { id: 'impact', label: 'Portfolio impact' },
 ] as const;
+export const MORE_TABS = [{ id: 'news', label: 'News' }, { id: 'sec', label: 'Filings' }, { id: 'backtest', label: 'Backtest' }, { id: 'quant-lab', label: 'Trading Lab' }] as const;
+/** Left-card tab a goal opens on when the URL names none. */
+export const defaultSection = (goal: Goal) => (goal === 'own' || goal === 'learn' ? 'business' : 'overview');
+import { BusinessTab } from './BusinessTab';
+import { ThemesTab } from './ThemesTab';
+import { PortfolioImpactTab } from './PortfolioImpactTab';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useTradePlan } from '@/hooks/useTradePlan';
 import { buildTradePlan, type TradeRules } from '@/lib/decision/tradePlan';
 import { pastDropsQuestion } from '@/lib/decision/tradeAnswers';
@@ -108,6 +114,11 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
   const market = useMarketStrip(sector);
   const [compareOpen, setCompareOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  // Open the goal's default left-card tab unless the URL names one (deep links win).
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).get('tab')) onSection(defaultSection(goal));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goal]);
   const [auditOpen, setAuditOpen] = useState(false);
   const [pastAudit, setPastAudit] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -197,6 +208,7 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
 
   const since = holding?.since ?? decision.data?.created_at?.slice(0, 10) ?? null;
   const auditAnswer = (id: string) => { go(id); setPastAudit(false); setAuditOpen(true); };
+  const sec = section === 'financials' ? 'business' : section;
   const sectorLabel = sectorEtf(peerSector)?.label ?? peerSector ?? 'Sector';
   const limitsNode = goal === 'own' || goal === 'learn'
     ? (() => { const b = limitsBox({ amount, limit, drawdownPct: metrics.max_drawdown_1y?.value ?? null, sectorName: sectorLabel, fit: fitQ.fit ?? null });
@@ -218,13 +230,21 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
       <div className={cn("grid grid-cols-1 gap-4 lg:min-h-[600px] lg:grid-cols-12 lg:gap-6", goal === 'hold' && since ? 'lg:h-[calc(100dvh-236px)]' : 'lg:h-[calc(100dvh-176px)]')}>
         <div className={cn(CARD, 'order-3 flex min-w-0 flex-col !p-3 md:!p-4 lg:order-1 lg:col-span-7 lg:min-h-0')}>
           <div role="tablist" aria-label="Stock sections" className="mb-2 flex shrink-0 gap-1 overflow-x-auto scrollbar-hide border-b border-border pb-2">
-            {SECTION_TABS.map(t => <button key={t.id} type="button" role="tab" aria-selected={section === t.id} onClick={() => { setAuditOpen(false); onSection(t.id); }}
-              className={cn('h-8 shrink-0 rounded-md border px-3 text-xs font-medium', FOCUS, section === t.id ? 'border-cta bg-cta/10 text-foreground' : 'border-transparent text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>{t.label}</button>)}
+            {SECTION_TABS.map(t => <button key={t.id} type="button" role="tab" aria-selected={sec === t.id} onClick={() => { setAuditOpen(false); onSection(t.id); }}
+              className={cn('h-8 shrink-0 rounded-md border px-3 text-xs font-medium', FOCUS, sec === t.id ? 'border-cta bg-cta/10 text-foreground' : 'border-transparent text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>{t.label}</button>)}
+            <DropdownMenu><DropdownMenuTrigger asChild><button type="button" role="tab" aria-selected={MORE_TABS.some(t => t.id === sec)}
+              className={cn('h-8 shrink-0 rounded-md border px-3 text-xs font-medium', FOCUS, MORE_TABS.some(t => t.id === sec) ? 'border-cta bg-cta/10 text-foreground' : 'border-transparent text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>
+              {MORE_TABS.find(t => t.id === sec)?.label ?? 'More'} ▾</button></DropdownMenuTrigger>
+              <DropdownMenuContent align="start">{MORE_TABS.map(t => <DropdownMenuItem key={t.id} onSelect={() => { setAuditOpen(false); onSection(t.id); }}>{t.label}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {auditOpen && !isMobile && auditQuestion
             ? <AuditView ticker={ticker} q={auditQuestion} questions={auditQuestions} onAnswer={go} onClose={() => setAuditOpen(false)} onAuth={() => setAuthOpen(true)} />
-            : section !== 'overview' && renderSection ? <div className="min-h-[480px]">{renderSection(section)}</div>
+            : sec === 'business' ? <BusinessTab ticker={ticker} pro={level === 'pro'} />
+            : sec === 'themes' ? <ThemesTab ticker={ticker} />
+            : sec === 'impact' ? <PortfolioImpactTab ticker={ticker} sector={peerSector} fit={fitQ.fit ?? null} onAuth={() => setAuthOpen(true)}
+                addValue={goal === 'trade' ? (tradePlan.shares != null && tradePlan.prices ? tradePlan.shares * tradePlan.prices.entry : null) : amount} addLabel={goal === 'trade' ? 'your trade plan' : 'amount to invest'} />
+            : sec !== 'overview' && renderSection ? <div className="min-h-[480px]">{renderSection(sec)}</div>
             : <><div className={cn("flex flex-col", goal === "trade" ? "min-h-[460px] flex-[1_0_auto]" : "min-h-[420px] flex-1")}><PriceStrip bare bars={bars} goal={goal} since={goal === 'hold' ? since : null} metrics={metrics} dayLow={dayLow} dayHigh={dayHigh} price={livePrice} loading={resolved.barsLoading} error={resolved.barsError}
                 level={level} tradePrices={goal === 'trade' && !storedPlan.loading && !storedPlan.error ? tradePlan.prices : null} floor={tradePlan.floor} onPlanChange={storedPlan.change} /></div>
               {pastQuestion && !resolved.barsLoading && <div className="mt-2 shrink-0"><PastDropsPanel q={pastQuestion} pro={level === 'pro'} onAudit={() => { setPastAudit(true); setAuditOpen(true); }} /></div>}</>}

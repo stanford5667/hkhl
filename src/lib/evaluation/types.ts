@@ -17,4 +17,4 @@ export interface PeerStatsResponse {
 }
 
 export const MIN_PEERS = 10;
-export const DEFAULT_LIMITS = { single: 0.10, sector: 0.25 } as const;
+export const DEFAULT_LIMITS = { single: 0.10, sector: 0.25, industry: 0.15 } as const;

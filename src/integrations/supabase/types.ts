@@ -6207,6 +6207,37 @@ export type Database = {
         }
         Relationships: []
       }
+      stock_themes: {
+        Row: {
+          generated_at: string
+          id: string
+          model: string | null
+          payload: NonNullable<Json>
+          scope: string
+          source_ids: string[]
+          theme_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          generated_at?: string
+          id?: string
+          model?: string | null
+          payload?: NonNullable<Json>
+          scope: string
+          source_ids?: string[]
+          theme_key: string
+        }
+        Update: {
+          generated_at?: string
+          id?: string
+          model?: string | null
+          payload?: NonNullable<Json>
+          scope?: string
+          source_ids?: string[]
+          theme_key?: string
+        }
+        Relationships: []
+      }
       stream_recordings: {
         Row: {
           created_at: string
