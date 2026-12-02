@@ -19,11 +19,13 @@ export function StockCommandBar({
   onLevel,
   holds,
   onDecide,
+  showTrigger = true,
 }: {
   onGoal: (g: Goal) => void;
   onLevel: (l: ExperienceLevel) => void;
   holds: boolean;
   onDecide: () => void;
+  showTrigger?: boolean;
 }) {
   const [open, setOpen] = useState(false),
     [search, setSearch] = useState(""),
@@ -70,14 +72,14 @@ export function StockCommandBar({
     });
   return (
     <>
-      <Button
+      {showTrigger && <Button
         variant="outline"
         size="sm"
         aria-label="Open stock commands" className="px-2"
         onClick={() => setOpen(true)}
       >
         ⌘K
-      </Button>
+      </Button>}
       <CommandDialog open={open} onOpenChange={setOpen}>
         <CommandInput
           placeholder="Search a ticker or command…"

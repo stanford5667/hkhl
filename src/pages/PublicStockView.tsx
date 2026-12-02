@@ -30,9 +30,7 @@ import { ALAOverviewTab } from '@/components/research';
 import { DecisionOverview } from '@/components/research/decision/DecisionOverview';
 import { StockCommandBar, stockCommand } from '@/components/research/decision/StockCommandBar';
 import { MarketStrip } from '@/components/research/decision/MarketStrip';
-import { DecisionHeaderControls } from '@/components/research/decision/DecisionHeaderControls';
 import { quoteAsOf } from '@/lib/decision/format';
-import { NotificationBell } from '@/components/community/NotificationBell';
 import { useExperienceLevel } from '@/hooks/useExperienceLevel';
 import { useStockGoal } from '@/hooks/useStockDecision';
 import { GOALS } from '@/lib/decision/goals';
@@ -604,7 +602,6 @@ export default function PublicStockView() {
       hideTabs={isStock}
       headerMarket={isStock ? <MarketStrip sector={details?.sector} pro={stockLevel === 'pro'} /> : undefined}
       tabs={isStock ? stockTabs : assetTabs}
-      headerCenter={isStock ? <div className="flex w-max min-w-full items-center justify-end gap-1"><DecisionHeaderControls goal={stockGoal} onGoal={setStockGoal} holds={holdsStock} level={stockLevel} onLevel={setStockLevel} /><StockCommandBar onGoal={setStockGoal} onLevel={setStockLevel} holds={holdsStock} onDecide={() => changeTab('overview')} /><NotificationBell /><div className="md:hidden"><MarketStrip sector={details?.sector} pro={stockLevel === 'pro'} /></div></div> : undefined}
       onBack={isStock ? undefined : () => navigate(-1)}
       quoteSource={isStock ? `Polygon.io · ${quoteAsOf(quote?.timestamp)}` : undefined}
       price={quote?.price}
@@ -615,6 +612,7 @@ export default function PublicStockView() {
       onAddToPortfolio={isStock ? undefined : handleAddToPortfolio}
       sector={isStock ? shortSector(details?.sector) : details?.sector}
     >
+      {isStock && <StockCommandBar showTrigger={false} onGoal={setStockGoal} onLevel={setStockLevel} holds={holdsStock} onDecide={() => changeTab('overview')} />}
       {isStock ? renderTabContent('overview') : renderTabContent()}
       {watch.dialog}
       <AddToPortfolioDialog open={addOpen} onOpenChange={setAddOpen} ticker={ticker} price={quote?.price} details={details} />
