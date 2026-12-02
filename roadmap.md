@@ -17,7 +17,7 @@
 - ETF/crypto decision flows
 - Prompt to backfill share counts on existing portfolio rows
 ## Decide phase 2
-- [ ] Trade plan math, rules, past-drop calculations and regression tests
-- [ ] Owner-only plan storage and saved-decision values
-- [ ] Editable chart lines, plan box, rules dialog and audits
-- [ ] Signed-in persistence and desktop/mobile verification
+- [x] Trade plan math, rules, past-drop calculations and 92 regression tests
+- [x] Owner-only plan storage and saved-decision values
+- [x] Editable chart lines, plan box, rules dialog and audits
+- [x] Signed-in drag/edit/rules/save/reload, CSV and 1440px/390px verification; weekday fallback explicitly disclosed (holiday calendar unavailable)

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { buildTradePlan, DEFAULT_TRADE_RULES } from '@/lib/decision/tradePlan';
+import { tradeRuleResults } from '@/lib/decision/tradeAnswers';
 import { decisionOptions } from '@/lib/decision/goals';
 import { answerLabel } from '@/lib/decision/answerAudit';
 import { buildQuestions, type QuestionContext } from '@/lib/decision/questionSets';
@@ -159,5 +161,32 @@ describe('plain and Pro chip labels', () => {
     expect(['trend', 'habit', 'catalyst', 'loss', 'setup'].map(id => answerLabel(id, true))).toEqual(['Trend', 'Edge', 'Catalyst', 'Risk', 'Setup']);
     expect(decisionOptions('trade')[0]).toEqual({ id: 'take', label: 'Buy', meaning: 'With my sell-if price set' });
     expect(decisionOptions('trade', true)[0].label).toBe('Take it');
+  });
+});
+
+
+describe('trade plan answers use live plan values', () => {
+  it('changes the loss chip, shares and audit together without altering other goals', () => {
+    const c = context();
+    const own = buildQuestions('own', c);
+    c.tradeRules = DEFAULT_TRADE_RULES;
+    c.tradePlan = buildTradePlan(c.bars, 10000, c.tradeRules, { entry: 100, stop: 95, target: 110 }, c.computedAt);
+    const loss = buildQuestions('trade', c).find(q => q.id === 'loss');
+    expect(loss?.status).toBe('good');
+    expect(loss?.audit.steps.find(s => s.label === 'Shares you can buy')?.value).toBe('10');
+    expect(loss?.audit.steps.find(s => s.label === 'Loss (% of account)')?.value).toBe('0.5');
+    c.tradePlan = buildTradePlan(c.bars, 10000, c.tradeRules, { entry: 100, stop: 90, target: 110 }, c.computedAt);
+    const changed = buildQuestions('trade', c).find(q => q.id === 'loss');
+    expect(changed?.audit.steps.find(s => s.label === 'Loss (% of account)')?.value).toBe('1');
+    expect(buildQuestions('own', c).map(q => q.audit.result)).toEqual(own.map(q => q.audit.result));
+  });
+  it('uses hold days for earnings and excludes disabled trend/earnings rules', () => {
+    const c = context(); c.nextEarnings = '2027-01-20';
+    c.tradeRules = { ...DEFAULT_TRADE_RULES, holdDays: 40, withTrend: false, noEarnings: false };
+    c.tradePlan = buildTradePlan(c.bars, 10000, c.tradeRules, { entry: 100, stop: 95, target: 110 }, c.computedAt);
+    const qs = buildQuestions('trade', c), t = qs[0];
+    expect(qs.find(q => q.id === 'catalyst')?.status).toBe('mixed');
+    expect(qs.find(q => q.id === 'catalyst')?.audit.steps.find(s => s.label === 'Earnings before planned sell')?.value).toBe('true');
+    expect(tradeRuleResults(c.tradePlan, c.tradeRules, 10000, t, c.nextEarnings).rows.length).toBe(2);
   });
 });

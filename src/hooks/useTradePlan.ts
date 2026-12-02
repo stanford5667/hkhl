@@ -30,7 +30,7 @@ export function useTradePlan(ticker: string, enabled: boolean) {
         const { error } = await supabase.from('trade_plans').upsert({ ...next, user_id: user.id, ticker }, { onConflict: 'user_id,ticker' });
         if (error) { toast.error('Your plan could not be saved. Change a price to retry.'); return; }
         qc.setQueryData(key, next);
-      }).catch(() => toast.error('Your plan could not be saved.')).finally(() => setSaving(false));
+      }).catch(() => { toast.error('Your plan could not be saved.'); }).finally(() => setSaving(false));
     };
     flush.current = persist;
     pending.current = setTimeout(persist, 500);

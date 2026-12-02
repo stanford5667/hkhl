@@ -2,7 +2,7 @@ import type { QuestionContext, QuestionView } from './questionSets';
 import { pastDropsStudy } from './priceStats';
 import { pct, usd } from './format';
 import type { AuditStep } from './provenance';
-import type { TradePlanResult, TradeRules } from './tradePlan';
+import { tradePercent, tradePercentNumber, type TradePlanResult, type TradeRules } from './tradePlan';
 const NA = '— · Not available yet';
 export interface RuleResult { label: string; status: 'Pass' | 'Capped' | 'Fails' | 'Unknown'; text: string }
 export function tradeRuleResults(p: TradePlanResult, r: TradeRules, account: number | null, t: QuestionView, earnings: string | null) {
@@ -11,7 +11,7 @@ export function tradeRuleResults(p: TradePlanResult, r: TradeRules, account: num
   const add = (label: string, status: RuleResult['status'], text: string, formula: string, value: unknown) => {
     rows.push({ label, status, text }); steps.push({ label, value: value == null ? '—' : String(value), formula, kind: 'calculated', source: 'Trade plan + Your settings + answer inputs', asOf: p.audit.computedAt });
   };
-  add('Loss limit', p.lossPct == null ? 'Unknown' : p.lossPct <= r.riskPct + 1e-9 ? 'Pass' : 'Fails', p.lossPct == null ? NA : `A loss would be ${p.lossPct.toFixed(1)}% of your account, ${p.lossPct <= r.riskPct ? 'under or equal to' : 'over'} your ${r.riskPct}% limit.`, `${p.lossPct ?? '—'} ≤ ${r.riskPct}`, p.lossPct);
+  add('Loss limit', p.lossPct == null ? 'Unknown' : p.lossPct <= r.riskPct + 1e-9 ? 'Pass' : 'Fails', p.lossPct == null ? NA : `A loss would be ${tradePercentNumber(p.lossPct)}% of your account, ${p.lossPct <= r.riskPct ? 'under or equal to' : 'over'} your ${r.riskPct}% limit.`, `${p.lossPct ?? '—'} ≤ ${r.riskPct}`, p.lossPct);
   const riskWeight = p.riskShares != null && p.prices && account ? p.riskShares * p.prices.entry / account * 100 : null;
   add('Position size', p.shares == null ? 'Unknown' : p.limiting === 'position' ? 'Capped' : 'Pass', p.shares == null ? NA : p.limiting === 'position' ? `Limited to ${p.shares} shares: ${p.riskShares} would put ${riskWeight?.toFixed(1)}% of your money in one stock, over your ${r.maxPositionPct}% limit.` : `${p.shares} shares stay within your ${r.maxPositionPct}% position limit.`, `${p.riskShares ?? '—'} × ${p.prices?.entry ?? '—'} ÷ ${account ?? '—'} × 100`, riskWeight);
   if (r.withTrend) add('Price direction rule', t.status === 'unknown' ? 'Unknown' : t.status === 'good' ? 'Pass' : 'Fails', t.status === 'unknown' ? NA : t.status === 'good' ? 'The price is rising, matching your rule to buy only when it is rising.' : `The price is ${t.status === 'bad' ? 'falling' : 'mixed'}, and your rule is to buy only when it is rising.`, 'Latest close above 50-day and available 200-day averages; uses price-direction answer', t.status);
@@ -23,11 +23,11 @@ export function tradeLossQuestion(c: QuestionContext, trend: QuestionView): Ques
   if (!p || !r) return null;
   const x = p.prices, bad = c.metrics.bad_two_weeks.value;
   const shown = p.lossPct == null ? p.stopPct : -p.lossPct;
-  const result = shown == null ? '—' : `${pct(shown)} of ${p.lossPct == null ? 'stock price' : 'account'}`;
-  const answer = !x || p.stopPct == null ? NA : p.lossPct == null ? `If ${c.ticker} falls ${Math.abs(p.stopPct).toFixed(1)}% to ${usd(x.stop, 2)} and you sell, that is ${pct(p.stopPct)} of the stock price. Add your account size to work out shares and account loss.` : `If ${c.ticker} falls ${Math.abs(p.stopPct).toFixed(1)}% to ${usd(x.stop, 2)} and you sell, you lose ${p.lossPct.toFixed(1)}% of your account (${usd(p.loss)}).`;
+  const result = shown == null ? '—' : `${tradePercent(shown)} of ${p.lossPct == null ? 'stock price' : 'account'}`;
+  const answer = !x || p.stopPct == null ? NA : p.lossPct == null ? `If ${c.ticker} falls ${Math.abs(p.stopPct).toFixed(1)}% to ${usd(x.stop, 2)} and you sell, that is ${pct(p.stopPct)} of the stock price. Add your account size to work out shares and account loss.` : `If ${c.ticker} falls ${Math.abs(p.stopPct).toFixed(1)}% to ${usd(x.stop, 2)} and you sell, you lose ${tradePercentNumber(p.lossPct)}% of your account (${usd(p.loss)}).`;
   const rules = tradeRuleResults(p, r, c.accountSize ?? null, trend, c.nextEarnings);
   const steps = [...p.audit.steps, ...(c.metrics.bad_two_weeks.auditSteps ?? []), ...trend.audit.steps, ...rules.steps, { label: 'Next earnings date', value: c.nextEarnings ?? '—', kind: 'provider' as const, source: c.earningsAudit?.source ?? 'Earnings calendar · provider not recorded', asOf: c.earningsAudit?.fetchedAt ?? undefined }, { label: 'Loss shown', value: result, formula: 'Loss divided by account × 100; one decimal, or sell-if / buy − 1 without account', kind: 'calculated' as const, source: 'Trade plan audit above', asOf: p.audit.computedAt }];
-  return { id: 'loss', label: c.level === 'pro' ? 'Risk' : 'Loss if wrong', title: 'How much could I lose if I\'m wrong?', short: result, chip: shown == null ? '—' : pct(shown), answer,
+  return { id: 'loss', label: c.level === 'pro' ? 'Risk' : 'Loss if wrong', title: 'How much could I lose if I\'m wrong?', short: result, chip: shown == null ? '—' : tradePercent(shown), answer,
     status: p.lossPct == null ? 'unknown' : p.lossPct <= r.riskPct + 1e-9 ? 'good' : 'bad', quality: x ? 'solid' : 'none', horizon: 'short', tiles: [{ label: 'Loss if it hits your sell-if', value: result, secondary: p.loss == null ? undefined : usd(p.loss) }, { label: 'A typical bad 2 weeks', value: bad == null ? NA : `${pct(bad)} of stock price` }], bars: [], evidence: 'Polygon.io daily high, low and close · Your settings', forDecision: 'This assumes you sell at your sell-if price. Gaps, fees and slippage can make the loss larger.', lesson: 'riskBasics', more: { label: 'More in Backtest', tab: 'backtest' }, audit: { ...p.audit, result, rule: answer, steps, rows: [...(p.audit.rows ?? []), ...steps.map(s => ({ label: s.label, value: s.value, kind: s.kind, source: s.source, asOf: s.asOf ?? '', formula: s.formula ?? '' }))] } };
 }
 export function pastDropsQuestion(c: QuestionContext): QuestionView {

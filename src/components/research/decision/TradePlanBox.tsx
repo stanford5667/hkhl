@@ -5,7 +5,7 @@ import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { L, type QuestionView } from '@/lib/decision/questionSets';
 import type { ExperienceLevel } from '@/hooks/useExperienceLevel';
-import { validPrices, validRules, type TradePlanResult, type TradePrices, type TradeRules } from '@/lib/decision/tradePlan';
+import { tradePercent, validPrices, validRules, type TradePlanResult, type TradePrices, type TradeRules } from '@/lib/decision/tradePlan';
 import { tradeRuleResults } from '@/lib/decision/tradeAnswers';
 import { pct, usd } from '@/lib/decision/format';
 import { toast } from 'sonner';
@@ -34,16 +34,16 @@ export function TradePlanBox({ plan: p, rules, account, level, trend, earnings, 
       <div className="grid grid-cols-3 gap-2">
         {(['entry', 'stop', 'target'] as const).map(key => <div key={key} className="min-w-0 space-y-1">
           <label htmlFor={`plan-${key}`} className="block min-h-8 font-medium">{key === 'entry' ? words('Buy at', 'Entry') : key === 'stop' ? words('Sell if it falls to', 'Stop') : words('Take profit at', 'Target')}</label>
-          {key !== 'entry' && <p className="font-mono text-sm">{pct(key === 'stop' ? p.stopPct : p.targetPct)} <span className="text-xs text-muted-foreground">of price</span></p>}
+          {key !== 'entry' && <p className="font-mono text-sm">{tradePercent(key === 'stop' ? p.stopPct : p.targetPct)} <span className="text-xs text-muted-foreground">of price</span></p>}
           <Input id={`plan-${key}`} aria-label={key === 'entry' ? 'Buy at' : key === 'stop' ? 'Sell if it falls to' : 'Take profit at'} type="number" min="0.01" step="0.05" value={prices[key]} onChange={e => changed(key, e.target.value)} className="h-8 min-w-0 px-2 font-mono text-xs" />
           <p className="text-muted-foreground">{usd(p.prices[key], 2)}</p>
         </div>)}
       </div>
       {invalid && <p role="alert" className="text-destructive">Sell-if must be below Buy at, and Take profit above it.</p>}
       <div className="grid grid-cols-3 gap-2 border-y border-border py-3">
-        <Stat label={words('Could gain vs could lose', 'Reward : risk')} value={level === 'pro' ? p.rewardRisk == null ? NA : `${p.rewardRisk.toFixed(1)} : 1` : p.gainPct == null || p.lossPct == null ? NA : `${pct(p.gainPct)} vs ${pct(-p.lossPct)}`} secondary={level === 'pro' ? 'Price gain / price loss' : 'of account'} />
+        <Stat label={words('Could gain vs could lose', 'Reward : risk')} value={level === 'pro' ? p.rewardRisk == null ? NA : `${p.rewardRisk.toFixed(1)} : 1` : p.gainPct == null || p.lossPct == null ? NA : `${tradePercent(p.gainPct)} vs ${tradePercent(-p.lossPct)}`} secondary={level === 'pro' ? 'Price gain / price loss' : 'of account'} />
         <Stat label={words('Shares you can buy', 'Shares (max)')} value={p.shares == null ? NA : String(p.shares)} secondary={p.cost == null ? 'Account size needed' : usd(p.cost)} />
-        <Stat label={words('Loss if it hits your sell-if', 'Risk if stopped')} value={p.lossPct == null ? NA : `${pct(-p.lossPct)} of account`} secondary={p.loss == null ? undefined : usd(p.loss)} />
+        <Stat label={words('Loss if it hits your sell-if', 'Risk if stopped')} value={p.lossPct == null ? NA : `${tradePercent(-p.lossPct)} of account`} secondary={p.loss == null ? undefined : usd(p.loss)} />
       </div>
     </>}
     {!account && <Button variant="link" className="h-auto whitespace-normal p-0 text-left text-xs" onClick={onAccount}>Add your account size to see this as % of your account</Button>}

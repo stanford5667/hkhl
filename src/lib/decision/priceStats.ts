@@ -116,7 +116,7 @@ export function similarSetupStudy(bars: PriceBar[]): StudyCounts & { todayGap: n
 
 /** Same ±1-point distance condition as similarSetupStudy; separate 20-session sample. */
 export function pastDropsStudy(bars: PriceBar[], stopPct: number | null, horizon = 20) {
-  const sma = smaSeries(bars, 20), avg = sma.at(-1), last = bars.at(-1);
+  const sma = smaSeries(bars, 20), avg = sma[sma.length - 1], last = bars[bars.length - 1];
   const todayGap = avg && last ? last.close / avg - 1 : null;
   const rows: { date: string; close: number; average: number; gap: number; end_close: number; return_pct: number; stop_price: number | string; stop_first: number | string; path: string }[] = [];
   for (let i = 19; i + horizon < bars.length; i++) {

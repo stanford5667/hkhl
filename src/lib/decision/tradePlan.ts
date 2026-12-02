@@ -1,6 +1,9 @@
 import { lastMonths, type PriceBar } from './priceStats';
 import type { Audit, AuditStep } from './provenance';
 export const TRADE_PLAN_VERSION = 'v1.0';
+/** Retain small genuine percentages instead of rounding them to a false zero. */
+export const tradePercentNumber = (x: number) => x.toFixed(x !== 0 && Math.abs(x) < 0.1 ? Math.min(8, Math.max(2, Math.ceil(-Math.log10(Math.abs(x))))) : 1);
+export const tradePercent = (x: number | null) => x == null ? '—' : `${x < 0 ? '−' : x > 0 ? '+' : ''}${tradePercentNumber(Math.abs(x))}%`;
 export interface TradePrices { entry: number; stop: number; target: number }
 export interface TradeRules { riskPct: number; maxPositionPct: number; holdDays: number; withTrend: boolean; noEarnings: boolean; updatedAt?: string | null }
 export const DEFAULT_TRADE_RULES: TradeRules = { riskPct: 1, maxPositionPct: 10, holdDays: 20, withTrend: true, noEarnings: true };
@@ -23,11 +26,11 @@ export interface TradePlanResult {
   audit: Audit;
 }
 export function buildTradePlan(bars: PriceBar[], account: number | null, rules: TradeRules, edited: TradePrices | null = null, computedAt = new Date().toISOString(), settingsAt?: string | null, planAt?: string | null): TradePlanResult {
-  const last = bars.at(-1), asOf = last?.date;
+  const last = bars[bars.length - 1], asOf = last?.date;
   const steps: AuditStep[] = [];
   const add = (label: string, value: unknown, formula?: string, kind: AuditStep['kind'] = 'calculated', source = 'Polygon.io daily bars + Your settings', time: string | null | undefined = asOf) => steps.push({ label, value: value == null ? '—' : String(value), formula, kind, source, asOf: time ?? undefined });
-  add('Account size', account, undefined, 'user', 'Your settings', settingsAt);
-  for (const [label, value] of [['Loss limit (%)', rules.riskPct], ['Position limit (%)', rules.maxPositionPct], ['Hold trading days', rules.holdDays], ['Buy only when rising', rules.withTrend], ['No earnings while holding', rules.noEarnings]] as const) add(label, value, undefined, 'user', rules.updatedAt ? 'Your settings' : 'Your settings · default', rules.updatedAt);
+  add('Account size', account, undefined, 'user', 'Your settings', settingsAt ?? null);
+  for (const [label, value] of [['Loss limit (%)', rules.riskPct], ['Position limit (%)', rules.maxPositionPct], ['Hold trading days', rules.holdDays], ['Buy only when rising', rules.withTrend], ['No earnings while holding', rules.noEarnings]] as const) add(label, value, undefined, 'user', rules.updatedAt ? 'Your settings' : 'Your settings · default', rules.updatedAt ?? null);
   const maxLoss = account && account > 0 ? account * rules.riskPct / 100 : null;
   add('Maximum loss dollars', maxLoss, `${account ?? '—'} × ${rules.riskPct} ÷ 100`);
   add('Latest close', last?.close, undefined, 'provider', 'Polygon.io');
@@ -54,6 +57,7 @@ export function buildTradePlan(bars: PriceBar[], account: number | null, rules: 
   const minLow = lowsComplete ? Math.min(...lows.map(b => b.low ?? Infinity)) : null;
   const maxHigh = highsComplete ? Math.max(...highs.map(b => b.high ?? -Infinity)) : null;
   const floor = minLow != null && entry != null && minLow < entry ? minLow : null;
+  add('Floor below buy price', floor, `${minLow ?? '—'} < ${entry ?? '—'}; omit when no low below buy`);
   add('3-month lowest low', minLow, `min(lows ${lows[0]?.date ?? '—'} through ${asOf ?? '—'}; CSV includes raw bars)`);
   add('6-month highest high', maxHigh, `max(highs ${highs[0]?.date ?? '—'} through ${asOf ?? '—'}; CSV includes raw bars)`);
   const target = entry != null && stop != null && highsComplete ? maxHigh != null && maxHigh > entry ? maxHigh : entry + 2 * (entry - stop) : null;
@@ -61,7 +65,7 @@ export function buildTradePlan(bars: PriceBar[], account: number | null, rules: 
   const candidate = entry != null && stop != null && target != null ? { entry, stop, target } : null;
   const suggested = candidate && validPrices(candidate) ? candidate : null;
   const prices = edited && validPrices(edited) ? edited : suggested;
-  if (prices) for (const k of ['entry', 'stop', 'target'] as const) add(k === 'entry' ? 'Buy at' : k === 'stop' ? 'Sell if it falls to' : 'Take profit at', prices[k], edited ? 'Editable plan price; chart drag snaps to $0.05' : 'Suggested price from calculation above', edited ? 'user' : 'calculated', edited ? 'Your trade plan' : 'Polygon.io daily bars', edited ? planAt : asOf);
+  if (prices) for (const k of ['entry', 'stop', 'target'] as const) add(k === 'entry' ? 'Buy at' : k === 'stop' ? 'Sell if it falls to' : 'Take profit at', prices[k], edited ? 'Editable plan price; chart drag snaps to $0.05' : 'Suggested price from calculation above', edited ? 'user' : 'calculated', edited ? 'Your trade plan' : 'Polygon.io daily bars', edited ? planAt ?? null : asOf);
   const perShare = prices ? prices.entry - prices.stop : null;
   const stopPct = prices ? (prices.stop / prices.entry - 1) * 100 : null;
   const targetPct = prices ? (prices.target / prices.entry - 1) * 100 : null;
@@ -86,6 +90,6 @@ export function buildTradePlan(bars: PriceBar[], account: number | null, rules: 
   const exitDate = tradingExitDate(computedAt, rules.holdDays);
   add('Entry date', computedAt.slice(0, 10), 'Today, not the last close date', 'calculated', 'Calculation time', computedAt);
   add('Planned sell date', exitDate, `Add ${rules.holdDays} weekdays after entry date; skip weekends. Market holiday calendar not supplied.`, 'calculated', 'Your settings + weekday calendar', computedAt);
-  const audit: Audit = { result: lossPct == null ? stopPct == null ? '—' : `${stopPct.toFixed(1)}% of stock price` : `−${lossPct.toFixed(1)}% of account`, rule: 'Use the smaller whole-share count from the loss and position limits.', method: 'Average 14 daily true ranges, use a 1.3× move sell-if rounded down to ten cents, and use the six-month high or a two-to-one fallback. Shares are rounded down. Losses exclude fees, gaps and slippage: execution at the sell-if price is not guaranteed. Display percentages to one decimal; dollars to cents or whole dollars.', verify: 'Download the daily high, low and close values. Repeat each formula above and compare your saved prices and rules.', methodVersion: TRADE_PLAN_VERSION, computedAt, steps, rows: [...steps.map(s => ({ label: s.label, value: s.value, formula: s.formula ?? '', kind: s.kind, source: s.source, asOf: s.asOf ?? '' })), ...bars.map(b => ({ date: b.date, close: b.close, high: b.high ?? '', low: b.low ?? '' }))] };
+  const audit: Audit = { result: lossPct == null ? stopPct == null ? '—' : `${tradePercent(stopPct)} of stock price` : `${tradePercent(-lossPct)} of account`, rule: 'Use the smaller whole-share count from the loss and position limits.', method: 'Average 14 daily true ranges, use a 1.3× move sell-if rounded down to ten cents, and use the six-month high or a two-to-one fallback. Shares are rounded down. Losses exclude fees, gaps and slippage: execution at the sell-if price is not guaranteed. Display percentages to one decimal; dollars to cents or whole dollars.', verify: 'Download the daily high, low and close values. Repeat each formula above and compare your saved prices and rules.', methodVersion: TRADE_PLAN_VERSION, computedAt, steps, rows: [...steps.map(s => ({ label: s.label, value: s.value, formula: s.formula ?? '', kind: s.kind, source: s.source, asOf: s.asOf ?? '' })), ...bars.map(b => ({ date: b.date, close: b.close, high: b.high ?? '', low: b.low ?? '' }))] };
   return { prices, suggested, atr, floor, shares, riskShares, positionShares, limiting, loss, gain, cost, lossPct, gainPct, stopPct, targetPct, rewardRisk, exitDate, audit };
 }

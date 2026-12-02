@@ -53,7 +53,7 @@ export function SummaryStep({ goal, ticker, crumb, title, questions, reviewed, d
         {showNotes ? 'Hide notes' : 'Add your own notes (optional)'}
       </Button>
       {showNotes && <div className="mt-2"><ThesisFields value={notes} onChange={setNotes} /></div>}
-      <p className="mt-3 text-xs text-muted-foreground">Limits are defaults (10% per stock, 25% per sector). <Link to="/investment-plan" className="text-cta hover:underline">Set your own</Link></p>
+      {goal !== 'trade' && <p className="mt-3 text-xs text-muted-foreground">Limits are defaults (10% per stock, 25% per sector). <Link to="/investment-plan" className="text-cta hover:underline">Set your own</Link></p>}
       <div className={cn("flex items-center justify-between gap-3 pt-3 pb-1", !inline && "sticky bottom-0 z-10 mt-auto border-t border-border bg-card md:border-t-0", inline && "order-last")}>
         {!inline && backLabel ? <Button variant="outline" type="button" onClick={onBack} className={cn(OUTLINE, 'max-w-[40%] truncate')}>← {backLabel}</Button> : onSetup ? <Button variant="link" className="p-0 text-xs" onClick={onSetup}>Edit setup</Button> : <span />}
         <Button type="button" disabled={!chosen || saving} onClick={() => onSave(notes)} className={PRIMARY} variant="default">

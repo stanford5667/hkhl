@@ -113,10 +113,11 @@ function Chart({ bars, goal, since, metrics, dayLow, dayHigh, price, compactLayo
   useEffect(() => {
     const sr = series.current;
     if (!sr || goal !== 'trade' || !tradePrices) return;
+    sr.c.applyOptions({ autoscaleInfoProvider: original => { const info = original(); if (!info) return null; return { ...info, priceRange: { minValue: Math.min(info.priceRange.minValue, tradePrices.stop, floor ?? tradePrices.stop), maxValue: Math.max(info.priceRange.maxValue, tradePrices.target) } }; } });
     const names = { entry: L({ level }, 'Buy at', 'Entry'), stop: L({ level }, 'Sell if', 'Stop'), target: L({ level }, 'Take profit', 'Target') };
     const lines = (['entry', 'stop', 'target'] as const).map(key => sr.c.createPriceLine({ price: tradePrices[key], color: css(key === 'entry' ? '--cta' : key === 'stop' ? '--destructive' : '--success'), lineWidth: 2, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: `${names[key]} ${tradePrices[key].toFixed(2)}` }));
     if (floor != null && floor < tradePrices.entry) lines.push(sr.c.createPriceLine({ price: floor, color: css('--muted-foreground'), lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: `${L({ level }, 'Floor', 'Support')} ${floor.toFixed(2)}` }));
-    return () => { for (const line of lines) sr.c.removePriceLine(line); };
+    return () => { if (series.current !== sr) return; for (const line of lines) sr.c.removePriceLine(line); sr.c.applyOptions({ autoscaleInfoProvider: undefined }); };
   }, [tradePrices?.entry, tradePrices?.stop, tradePrices?.target, floor, level, goal]);
 
   useEffect(() => {
