@@ -378,6 +378,36 @@
   100% { transform: translateX(-50%); }
 }
 
+:root {
+  --stock-chart: 217 80% 42%;
+  --stock-business: 160 75% 28%;
+  --stock-themes: 32 90% 32%;
+  --stock-impact: 330 70% 40%;
+  --stock-more: 190 80% 30%;
+}
+.dark {
+  --stock-chart: 213 94% 75%;
+  --stock-business: 160 65% 65%;
+  --stock-themes: 40 90% 70%;
+  --stock-impact: 330 80% 78%;
+  --stock-more: 190 85% 70%;
+}
+  .stock-section-chart { --stock-tab: var(--stock-chart); }
+  .stock-section-business { --stock-tab: var(--stock-business); }
+  .stock-section-themes { --stock-tab: var(--stock-themes); }
+  .stock-section-impact { --stock-tab: var(--stock-impact); }
+  .stock-section-more { --stock-tab: var(--stock-more); }
+  button.stock-section-tab.stock-section-tab {
+    color: hsl(var(--stock-tab));
+    background: hsl(var(--stock-tab) / 0.07);
+    border-color: hsl(var(--stock-tab) / 0.3);
+  }
+  .stock-section-tab:hover { background: hsl(var(--stock-tab) / 0.14); }
+  .stock-section-tab[aria-selected="true"] {
+    background: hsl(var(--stock-tab) / 0.18);
+    border-color: hsl(var(--stock-tab));
+    box-shadow: inset 0 -2px 0 hsl(var(--stock-tab));
+  }
 @layer components {
   /* Glass card effect */
   .glass-card {
@@ -952,7 +982,7 @@
     border-radius: 9999px;
     padding: 3px;
   }
-  .dark [role="tablist"] > [role="tab"] {
+  .dark [role="tablist"] > [role="tab"]:not(.stock-section-tab) {
     border-radius: 9999px;
     color: rgb(255 255 255 / 0.5);
     box-shadow: none;

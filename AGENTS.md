@@ -44,6 +44,7 @@
 - Stock Overview is the only content for stock routes; StockDetailLayout hides its page-level tabs for stocks.
 - Stock keyboard commands own Cmd/Ctrl+K on stock routes so the global search does not open over the stock command dialog.
 - Stock left card tabs are Chart · Business · Themes · Portfolio impact · More (News/Filings/Backtest/Trading Lab); `?tab=financials` aliases Business and goal defaults come from `defaultSection`.
+- Stock side panels follow the selected evidence tab; Business and Themes companion views reuse their existing cached data and audits without parallel calculations.
 - Business tab data comes only from `stock-business` (SEC companyfacts 10-K annual facts + same-SEC-industry XBRL frame medians, cached per filing in `cached_api_data`); "How to use it" text is deterministic from `fundamentalNotes.ts`, never AI.
 - Themes are the only AI-written text: `stock-themes` cites only collected filings/news, `themeValidation.ts` drops themes with <2 distinct collected URLs, mention counts are computed in code, results cached 24h in `stock_themes`; generation requires sign-in to bound AI cost.
 - Portfolio impact math lives in pure `portfolioImpact.ts` (buy-and-hold value series from current share counts, ≥252 shared days for beta/worst drop).

@@ -43,7 +43,7 @@ function rowAudit(d: BusinessData, m: Measure, company: string): Audit {
   };
 }
 
-export function BusinessTab({ ticker, pro }: { ticker: string; pro: boolean }) {
+export function BusinessTab({ ticker, pro, companion = false }: { ticker: string; pro: boolean; companion?: boolean }) {
   const q = useStockBusiness(ticker);
   const [audit, setAudit] = useState<{ title: string; audit: Audit } | null>(null);
   const d = q.data;
@@ -60,6 +60,15 @@ export function BusinessTab({ ticker, pro }: { ticker: string; pro: boolean }) {
   if (q.error || !d?.available) return <p className="p-2 text-sm text-muted-foreground">— · Not available yet. {d?.reason ?? 'SEC data could not be loaded.'}</p>;
   const company = d.name ?? ticker;
   const valueTone = (m: Measure, vs: string | null) => !vs || vs === 'near' || m.better === 'neutral' ? 'text-foreground' : (vs === 'above') === (m.better === 'higher') ? 'text-success' : 'text-destructive';
+  if (companion) return <div className="space-y-3">
+    <p className="text-xs text-muted-foreground">SEC annual filings · {company}</p>
+    {rows.map(({ m, latest, note }) => <div key={m.id} className="space-y-1 border-b border-border pb-3">
+      <div className="flex items-start justify-between gap-3"><h3 className="text-sm font-semibold">{pro ? m.pro : m.plain}</h3><span className="text-sm tabular-nums">{fmtMeasure(m.kind, latest)}</span></div>
+      <p className="text-sm text-muted-foreground">{latest == null ? 'Not available yet' : note}</p>
+      <button type="button" className={cn('text-xs text-cta hover:underline', FOCUS)} onClick={() => setAudit({ title: `${m.plain} · ${ticker}`, audit: rowAudit(d, m, company) })}>Check the math ▸</button>
+    </div>)}
+    <MathDialog ticker={ticker} title={audit?.title ?? ''} audit={audit?.audit ?? null} onClose={() => setAudit(null)} />
+  </div>;
   return (
     <div className="space-y-3 p-1">
       <div>

@@ -195,9 +195,19 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
   const buying = (c: string | null) => c === 'buy' || c === 'take';
   const blockers = goal === 'hold' ? [] : saveBlockers(ruleRows, solved);
   const questions = buildQuestions(goal, ctx);
+  const sec = section === 'financials' ? 'business' : section;
+  const sectionName = [...SECTION_TABS, ...MORE_TABS].find(t => t.id === sec)?.label ?? 'Chart';
+  const relatedIds: Record<string, string[]> = {
+    impact: ['fit', 'size', 'swings', 'loss'], news: ['catalyst', 'changed', 'reason'],
+    sec: ['business', 'growth', 'reason', 'changed'], backtest: ['trend', 'loss', 'swings'],
+    'quant-lab': ['trend', 'loss', 'sell'],
+  };
+  const visibleQuestions = sec === 'business' || sec === 'themes' ? []
+    : relatedIds[sec] ? questions.filter(answer => relatedIds[sec].includes(answer.id)) : questions;
   const withTrend = questions[0]?.status === 'good' ? true : questions[0]?.status === 'bad' ? false : null;
   const { state, dispatch } = useDecisionFlow(ticker, goal, questions.map(q => q.id));
-  const qIndex = Math.max(0, questions.findIndex(q => q.id === selectedId));
+  const activeId = visibleQuestions.find(answer => answer.id === selectedId)?.id ?? visibleQuestions[0]?.id ?? selectedId;
+  const qIndex = Math.max(0, questions.findIndex(q => q.id === activeId));
   const q = questions[qIndex];
   useEffect(() => { const handler = (e: Event) => { const action = (e as CustomEvent).detail; if (action === 'audit') { setPastAudit(false); setAuditOpen(true); } if (action === 'compare' && goal === 'trade') setCompareOpen(true); if (action === 'reset' && goal === 'trade' && tradePlan.suggested) storedPlan.change(tradePlan.suggested); if (action === 'rules') setRulesOpen(true); }; window.addEventListener('stock-command', handler); return () => window.removeEventListener('stock-command', handler); }, [goal, tradePlan.suggested, storedPlan.change]);
   const pastQuestion = goal === 'trade' ? pastDropsQuestion(ctx) : null;
@@ -260,7 +270,6 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
 
   const since = holding?.since ?? decision.data?.created_at?.slice(0, 10) ?? null;
   const auditAnswer = (id: string) => { go(id); setPastAudit(false); setAuditOpen(true); };
-  const sec = section === 'financials' ? 'business' : section;
   const sectorLabel = sectorEtf(peerSector)?.label ?? peerSector ?? 'Sector';
   const rulesBox = (mode: 'own' | 'trade', showSolver = true) => <RulesBox ticker={ticker} mode={mode} rows={ruleRows} solved={solved} rules={rulesState} account={mode === 'trade' ? tradeAccount : base.account} onEdit={() => setRulesOpen(true)} showSolver={showSolver} />;
   const limitsNode = goal === 'own' || goal === 'learn'
@@ -284,9 +293,9 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
         <div className={cn(CARD, 'order-3 flex min-w-0 flex-col !p-3 md:!p-4 lg:order-1 lg:col-span-7 lg:min-h-0')}>
           <div role="tablist" aria-label="Stock sections" className="mb-2 flex shrink-0 gap-1 overflow-x-auto scrollbar-hide border-b border-border pb-2">
             {SECTION_TABS.map(t => <Button key={t.id} variant="ghost" type="button" role="tab" aria-selected={sec === t.id} onClick={() => { setAuditOpen(false); onSection(t.id); }}
-              className={cn('h-12 shrink-0 rounded-md border px-4 text-sm font-semibold lg:flex-1', FOCUS, sec === t.id ? 'border-cta bg-cta/10 text-foreground' : 'border-transparent text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>{t.label}</Button>)}
+              className={cn('stock-section-tab h-12 shrink-0 rounded-md border px-4 text-sm font-semibold lg:flex-1', `stock-section-${t.id === 'overview' ? 'chart' : t.id}`, FOCUS)}>{t.label}</Button>)}
             <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" type="button" role="tab" aria-selected={MORE_TABS.some(t => t.id === sec)}
-              className={cn('h-12 shrink-0 rounded-md border px-4 text-sm font-semibold lg:flex-1', FOCUS, MORE_TABS.some(t => t.id === sec) ? 'border-cta bg-cta/10 text-foreground' : 'border-transparent text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>
+              className={cn('stock-section-tab stock-section-more h-12 shrink-0 rounded-md border px-4 text-sm font-semibold lg:flex-1', FOCUS)}>
               {MORE_TABS.find(t => t.id === sec)?.label ?? 'More'} ▾</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="start">{MORE_TABS.map(t => <DropdownMenuItem key={t.id} onSelect={() => { setAuditOpen(false); onSection(t.id); }}>{t.label}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
           </div>
@@ -305,17 +314,18 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
         </div>
         <section className="contents lg:order-2 lg:col-span-5 lg:flex lg:min-h-0 lg:flex-col lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:p-4" aria-label="Stock answers and decision">
           <div className="order-1 shrink-0">
-            <div className="mb-2 flex items-start justify-between gap-3"><h2 className="text-base font-semibold leading-snug text-foreground">{title}</h2><span className="shrink-0 text-xs text-muted-foreground">{reviewedCount(state, questions.map(q => q.id))} of {questions.length} seen</span></div>
-            <TooltipProvider delayDuration={200}>
+            <div className="mb-2 flex items-start justify-between gap-3"><h2 className="text-base font-semibold leading-snug text-foreground">{sec === 'overview' ? title : sec === 'business' ? 'What do the business numbers mean?' : sec === 'themes' ? 'What should I watch for?' : sec === 'impact' ? 'How does it fit my portfolio?' : `${sectionName} · what does the evidence show?`}</h2>{sec === 'overview' && <span className="shrink-0 text-xs text-muted-foreground">{reviewedCount(state, questions.map(q => q.id))} of {questions.length} seen</span>}</div>
+            {visibleQuestions.length > 0 && <TooltipProvider delayDuration={200}>
             <div role="tablist" aria-label="Decision answers" className="grid auto-cols-[minmax(92px,1fr)] grid-flow-col gap-1 overflow-x-auto snap-x snap-mandatory lg:auto-cols-fr"
               onKeyDown={e => {
                 if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
                 e.preventDefault();
                 const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-                const index = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (qIndex + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+                const visibleIndex = Math.max(0, visibleQuestions.findIndex(answer => answer.id === q.id));
+                const index = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (visibleIndex + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
                 tabs[index]?.focus(); tabs[index]?.click();
               }}>
-              {questions.map(answer => {
+              {visibleQuestions.map(answer => {
                 const reason = answer.short === '—' ? (answer.answer && answer.answer !== 'Not available yet' ? answer.answer : 'Not available yet: the data for this answer is missing') : null;
                 const btn = <Button variant="outline" key={answer.id} id={`answer-tab-${answer.id}`} role="tab" aria-selected={q.id === answer.id} aria-controls="selected-answer" tabIndex={q.id === answer.id ? 0 : -1} onClick={() => go(answer.id)}
                   aria-description={reason ?? undefined}
@@ -325,10 +335,16 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
                 return reason ? <Tooltip key={answer.id}><TooltipTrigger asChild>{btn}</TooltipTrigger><TooltipContent className="max-w-[240px] text-xs">{reason}</TooltipContent></Tooltip> : btn;
               })}
             </div>
-            </TooltipProvider>
+            </TooltipProvider>}
           </div>
-          <div ref={panelRef} id="selected-answer" role="tabpanel" aria-labelledby={`answer-tab-${q.id}`} className="order-2 py-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1" aria-live="polite">{panel}{goal === 'trade' ? <div className="mt-3 space-y-3">{planBox}{decisionArea}</div> : limitsNode && <div className="mt-3">{limitsNode}</div>}</div>
-          {goal !== 'trade' && <div className="order-4 shrink-0">{decisionArea}</div>}
+          <div ref={panelRef} id="selected-answer" role="tabpanel" aria-labelledby={visibleQuestions.length ? `answer-tab-${q.id}` : undefined} aria-label={visibleQuestions.length ? undefined : `${sectionName} context`} className="order-2 py-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1" aria-live="polite">
+            {sec === 'business' ? <BusinessTab ticker={ticker} pro={level === 'pro'} companion />
+              : sec === 'themes' ? <ThemesTab ticker={ticker} companion />
+              : visibleQuestions.length ? panel : <p className="text-sm text-muted-foreground">— · Not available yet. No {sectionName.toLowerCase()} answer is available for this goal.</p>}
+            {goal === 'trade' && (sec === 'overview' || sec === 'quant-lab') ? <div className="mt-3 space-y-3">{planBox}{decisionArea}</div>
+              : goal !== 'trade' && (sec === 'overview' || sec === 'impact') && limitsNode && <div className="mt-3">{limitsNode}</div>}
+          </div>
+          {(goal !== 'trade' || (sec !== 'overview' && sec !== 'quant-lab')) && <div className="order-4 shrink-0">{decisionArea}</div>}
         </section>
       </div>
       {goal === 'trade' && !resolved.barsLoading && <TradeComparison ctx={ctx} sector={peerSector} open={compareOpen} onOpenChange={setCompareOpen} />}
