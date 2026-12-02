@@ -257,7 +257,7 @@ export function solve(base: RuleCtx, s: Settings, upper: number): SolverResult {
   const rest = perRule.filter(r => !main.binding.includes(r.def));
   const without = main.binding.length ? minOf(rest) : null;
   const fmt = (v: number) => trade ? `${v} share${v === 1 ? '' : 's'}` : usd(v);
-  const names = (d: RuleDef[]) => d.length ? d.map(x => x.name.toLowerCase()).join(' and ') : trade ? 'the money in your trading part' : 'the money available';
+  const names = (d: RuleDef[]) => d.length ? d.map(x => x.name.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1') : trade ? 'the money in your trading part' : 'the money available';
   const by = (d: RuleDef[]) => d.length ? `your ${names(d)}` : names(d);
   const text = main.max === 0 ? `${fmt(0)} · blocked by ${by(main.binding)}` : `${fmt(main.max)} · set by ${by(main.binding)}`;
   const withoutText = without && main.binding.length ? `Without the ${names(main.binding)} rule${main.binding.length > 1 ? 's' : ''}: ${fmt(without.max)}, set by ${by(without.binding)}` : null;

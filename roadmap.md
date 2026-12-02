@@ -1,4 +1,9 @@
 # Roadmap
+## Rules engine & money split (phase B)
+- [x] investor_rules storage, presets, legacy seeding, cash balance and trading-part split
+- [x] Shared/long-term/trading rule catalog, solver with binding + "without" amount; 32 tests
+- [x] Your rules box, Edit rules dialog, blocked Buy save, solver-sized trade shares, Portfolio impact limits + split bar
+- [x] Monitors in the daily check; live run created 3 notifications, rerun created none
 ## Decide phase 3
 - [x] Atomic owner-only alerts/journal save; Buy 4, Watch 2, Pass cancellation; journal close and reload verified
 - [x] Daily 22:15 UTC weekday checker; fixture and live Dec 1 bars, one notification and duplicate prevention verified; email skipped (no verified Loops alert template)

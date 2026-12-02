@@ -47,3 +47,6 @@
 - Business tab data comes only from `stock-business` (SEC companyfacts 10-K annual facts + same-SEC-industry XBRL frame medians, cached per filing in `cached_api_data`); "How to use it" text is deterministic from `fundamentalNotes.ts`, never AI.
 - Themes are the only AI-written text: `stock-themes` cites only collected filings/news, `themeValidation.ts` drops themes with <2 distinct collected URLs, mention counts are computed in code, results cached 24h in `stock_themes`; generation requires sign-in to bound AI cost.
 - Portfolio impact math lives in pure `portfolioImpact.ts` (buy-and-hold value series from current share counts, ≥252 shared days for beta/worst drop).
+- Investor rules live in pure `src/lib/rules/catalog.ts` (catalog, presets, money split, $10/1-share solver) with context from `rules/context.ts`; Own amount default and Trade shares come from the solver so every number shown obeys the same rules.
+- Rule settings persist in `investor_rules` (one row per rule) plus preset/trading part/cash on `user_page_preferences`; first load seeds from the questionnaire and phase-2 trade columns, which are no longer read for limits.
+- Rule monitors (drawdown brake, weekly loss, rebalance band, time limit) run in `check-price-alerts` via pure `_shared/rulesMonitor.ts` and insert `rule_monitor` notifications deduped by `dedupe_key`.
