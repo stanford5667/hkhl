@@ -283,11 +283,11 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
       <div className={cn("grid grid-cols-1 gap-4 lg:min-h-[600px] lg:grid-cols-12 lg:gap-6", goal === 'hold' && since ? 'lg:h-[calc(100dvh-236px)]' : 'lg:h-[calc(100dvh-176px)]')}>
         <div className={cn(CARD, 'order-3 flex min-w-0 flex-col !p-3 md:!p-4 lg:order-1 lg:col-span-7 lg:min-h-0')}>
           <div role="tablist" aria-label="Stock sections" className="mb-2 flex shrink-0 gap-1 overflow-x-auto scrollbar-hide border-b border-border pb-2">
-            {SECTION_TABS.map(t => <button key={t.id} type="button" role="tab" aria-selected={sec === t.id} onClick={() => { setAuditOpen(false); onSection(t.id); }}
-              className={cn('h-8 shrink-0 rounded-md border px-3 text-xs font-medium', FOCUS, sec === t.id ? 'border-cta bg-cta/10 text-foreground' : 'border-transparent text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>{t.label}</button>)}
-            <DropdownMenu><DropdownMenuTrigger asChild><button type="button" role="tab" aria-selected={MORE_TABS.some(t => t.id === sec)}
-              className={cn('h-8 shrink-0 rounded-md border px-3 text-xs font-medium', FOCUS, MORE_TABS.some(t => t.id === sec) ? 'border-cta bg-cta/10 text-foreground' : 'border-transparent text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>
-              {MORE_TABS.find(t => t.id === sec)?.label ?? 'More'} ▾</button></DropdownMenuTrigger>
+            {SECTION_TABS.map(t => <Button key={t.id} variant="ghost" type="button" role="tab" aria-selected={sec === t.id} onClick={() => { setAuditOpen(false); onSection(t.id); }}
+              className={cn('h-12 shrink-0 rounded-md border px-4 text-sm font-semibold lg:flex-1', FOCUS, sec === t.id ? 'border-cta bg-cta/10 text-foreground' : 'border-transparent text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>{t.label}</Button>)}
+            <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" type="button" role="tab" aria-selected={MORE_TABS.some(t => t.id === sec)}
+              className={cn('h-12 shrink-0 rounded-md border px-4 text-sm font-semibold lg:flex-1', FOCUS, MORE_TABS.some(t => t.id === sec) ? 'border-cta bg-cta/10 text-foreground' : 'border-transparent text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>
+              {MORE_TABS.find(t => t.id === sec)?.label ?? 'More'} ▾</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="start">{MORE_TABS.map(t => <DropdownMenuItem key={t.id} onSelect={() => { setAuditOpen(false); onSection(t.id); }}>{t.label}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
