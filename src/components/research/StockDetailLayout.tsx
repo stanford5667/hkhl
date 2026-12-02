@@ -42,6 +42,10 @@ interface StockDetailLayoutProps {
   /** Optional middle slot of the header row (e.g. the goal switch on the stock Overview). */
   headerCenter?: ReactNode;
   quoteSource?: string;
+  /** Stocks show their section tabs inside the Decide card instead. */
+  hideTabs?: boolean;
+  /** Market context chips shown right after the price. */
+  headerMarket?: ReactNode;
 }
 
 export function StockDetailLayout({
@@ -59,7 +63,7 @@ export function StockDetailLayout({
   isWatching,
   onAddToPortfolio,
   sector,
-  headerCenter, quoteSource,
+  headerCenter, quoteSource, hideTabs, headerMarket,
 }: StockDetailLayoutProps) {
   const isPositive = (changePercent ?? change ?? 0) >= 0;
   const btn = 'inline-flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border px-2 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
@@ -67,7 +71,7 @@ export function StockDetailLayout({
   return (
     <div className="flex h-[calc(100vh-56px-64px)] flex-col md:h-[calc(100vh-64px)]">
       <div className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-3 py-3 md:gap-6 md:px-4">
+        <div className={cn("mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-3 py-3 md:px-4", headerCenter ? "md:gap-3 lg:py-2" : "md:gap-6")}>
           <div className="flex min-w-0 items-center gap-2">
             {onBack && (
               <Button variant="ghost" size="icon" onClick={onBack} className="h-8 w-8 shrink-0" aria-label="Go back">
@@ -75,11 +79,11 @@ export function StockDetailLayout({
               </Button>
             )}
             <div className="min-w-0">
-              <h1 className="text-[28px] font-bold leading-none text-foreground">{ticker}</h1>
-              <p className="mt-1 truncate text-sm text-muted-foreground">{[companyName, sector].filter(Boolean).join(' · ')}</p>
+              <h1 className={cn("font-bold leading-none text-foreground", headerCenter ? "text-2xl" : "text-[28px]")}>{ticker}</h1>
+              <p className={cn("mt-1 truncate text-sm text-muted-foreground", headerCenter && "max-w-[140px] text-xs")}>{[companyName, sector].filter(Boolean).join(' · ')}</p>
             </div>
           </div>
-          <div className={cn("flex items-center gap-4", headerCenter ? "ml-auto lg:ml-0" : "ml-auto")}>
+          <div className={cn("flex min-w-0 items-center gap-4", headerCenter ? "ml-auto lg:ml-0" : "ml-auto")}>
             {price != null && (
               <div className="text-right">
                 <div className="text-xl font-semibold tabular-nums text-foreground">${price.toFixed(2)}</div>
@@ -89,9 +93,10 @@ export function StockDetailLayout({
                     {quoteSource ? <>{isPositive ? '+' : ''}{changePercent.toFixed(2)}% <span className="text-xs text-muted-foreground">{change != null && `${isPositive ? '+' : '−'}$${Math.abs(change).toFixed(2)}`}</span></> : <>{change != null && `${isPositive ? '+' : '−'}$${Math.abs(change).toFixed(2)} `}({isPositive ? '+' : ''}{changePercent.toFixed(2)}%)</>}
                   </div>
                 )}
-                {quoteSource && <p className={cn("text-xs text-muted-foreground", headerCenter ? "max-w-[160px]" : "max-w-[240px]")}>Data provider · {quoteSource}</p>}
+                {quoteSource && <p className="whitespace-nowrap text-xs text-muted-foreground">{quoteSource}</p>}
               </div>
             )}
+          {headerMarket && <div className="hidden min-w-0 overflow-x-auto scrollbar-hide md:block">{headerMarket}</div>}
           {(onWatch || onAddToPortfolio) && <div className="grid w-[260px] grid-cols-2 gap-2">
             {onWatch && (
               <button type="button" onClick={onWatch} className={btn} aria-pressed={!!isWatching}>
@@ -105,9 +110,9 @@ export function StockDetailLayout({
             )}
           </div>}
           </div>
-          {headerCenter && <div className="min-w-0 basis-full xl:ml-auto xl:flex-1 xl:basis-0">{headerCenter}</div>}
+          {headerCenter && <div className="min-w-0 basis-full overflow-x-auto scrollbar-hide lg:overflow-visible">{headerCenter}</div>}
         </div>
-        <nav aria-label="Stock sections" className="overflow-x-auto scrollbar-hide px-3 pb-3 md:px-4">
+        {!hideTabs && <nav aria-label="Stock sections" className="overflow-x-auto scrollbar-hide px-3 pb-3 md:px-4">
           <div className="mx-auto grid min-w-max max-w-[1200px] gap-2 md:min-w-0" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(136px, 1fr))` }}>
             {tabs.map(tab => {
               const isActive = activeTab === tab.id;
@@ -121,7 +126,7 @@ export function StockDetailLayout({
               );
             })}
           </div>
-        </nav>
+        </nav>}
       </div>
 
       {/* Scrollable content (pad for mobile bottom nav + iOS safe area) */}

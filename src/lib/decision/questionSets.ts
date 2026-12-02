@@ -95,10 +95,12 @@ const peerEvidence = (c: QuestionContext, f: FactorScore) => {
 const pickGradeOption = (f: FactorScore): 0 | 1 | 2 => (!f.grade ? 1 : f.grade <= 'B' ? 0 : f.grade === 'C' ? 1 : 2);
 const metricOf = (f: FactorScore, m: PeerMetric): MetricScore | undefined => f.metrics.find(x => x.metric === m);
 
-function factorAnswer(f: FactorScore, good: string, mid: string, bad: string) {
+function factorAnswer(f: FactorScore, good: string, mid: string, bad: string, c?: Pick<QuestionContext, 'level'>) {
   if (!f.grade) return { short: NA, answer: 'Not available yet' };
   const short = f.grade <= 'B' ? good : f.grade === 'C' ? mid : bad;
-  return { short, answer: `Grade ${f.grade}: ${short.toLowerCase()} (${GRADE_RULE}).` };
+  // Standard/Learn describe the comparison; only Pro shows the letter grade.
+  if (c && c.level !== 'pro') return { short, answer: `${short.replace(/\bpeers\b/, 'similar companies')}.` };
+  return { short, answer: `${short} (grade ${f.grade} of A–F; ${GRADE_RULE}).` };
 }
 
 function stockVsMedian(c: QuestionContext, m: PeerMetric, own: number | null, unit: 'pct' | 'x'): ChartBar[] {
@@ -116,7 +118,7 @@ function stockVsMedian(c: QuestionContext, m: PeerMetric, own: number | null, un
 const STRONGBUSINESS_METHOD_VERSION = 'v1.0';
 function strongBusiness(c: QuestionContext): QuestionView {
   const f = c.factors.quality;
-  const a = factorAnswer(f, 'Stronger than most peers', 'About average', 'Weaker than most peers');
+  const a = factorAnswer(f, 'Stronger than most peers', 'About average', 'Weaker than most peers', c);
   return complete(c, {
     id: 'business', title: 'Is it a strong business?', ...a, chip: !f.grade ? '—' : f.grade <= 'B' ? 'Strong' : f.grade === 'C' ? 'Average' : 'Weak', status: gradeStatus(f), quality: gradeQuality(f), horizon: 'long',
     tiles: [{ label: L(c, 'Profit on owners\' money', 'ROE'), value: fmtPct(v(c, 'roe')) }, { label: L(c, 'Profit per $1 of sales', 'Net margin'), value: fmtPct(v(c, 'net_margin')) }],
@@ -131,7 +133,7 @@ const FAIRPRICE_METHOD_VERSION = 'v1.0';
 function fairPrice(c: QuestionContext): QuestionView {
   const f = c.factors.valuation;
   const pe = v(c, 'pe');
-  const a = pe == null ? { short: NA, answer: 'Profits are near zero or negative, so P/E can\'t judge the price.' } : factorAnswer(f, 'Cheaper than most peers', 'Priced like peers', 'Pricier than most peers');
+  const a = pe == null ? { short: NA, answer: 'Profits are near zero or negative, so P/E can\'t judge the price.' } : factorAnswer(f, 'Cheaper than most peers', 'Priced like peers', 'Pricier than most peers', c);
   const bars = stockVsMedian(c, 'pe', pe, 'x');
   if (bars.length && c.ownPeAvg) bars.push({ label: `Own ${c.ownPeAvg.years}-yr avg`, value: c.ownPeAvg.avg, display: times(c.ownPeAvg.avg), tone: 'neutral' });
   return complete(c, {
@@ -147,7 +149,7 @@ function fairPrice(c: QuestionContext): QuestionView {
 const GROWING_METHOD_VERSION = 'v1.0';
 function growing(c: QuestionContext): QuestionView {
   const f = c.factors.growth;
-  const a = factorAnswer(f, 'Growing faster than peers', 'Growing like peers', 'Growing slower than peers');
+  const a = factorAnswer(f, 'Growing faster than peers', 'Growing like peers', 'Growing slower than peers', c);
   return complete(c, {
     id: 'growth', title: 'Is it growing?', ...a,
     chip: (v(c, 'revenue_growth') ?? 0) < 0 ? 'Shrinking' : !f.grade ? '—' : f.grade <= 'B' ? 'Growing' : 'Slow', status: gradeStatus(f), quality: gradeQuality(f), horizon: 'long',

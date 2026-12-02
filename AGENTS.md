@@ -36,4 +36,8 @@
 - Trade decision inserts atomically replace active alerts and open Buy journal records through one database trigger; partial saves must never leave a decision without its alerts.
 - Alert checks share pure daily-range/SMA-cross math and atomically create existing in-app notifications; daily bars show touches, never claimed execution prices.
 - Trade comparisons use shared question builders and default plans for every row with identical user rules; journal R uses immutable saved entry/stop, not later plan edits.
+- Stock section tabs (Chart, Financials, News, Filings, Backtest, Trading Lab) render inside the Decide left card and mirror `?tab=`, so answers stay visible while reading evidence.
+- The Decide right card uses `CompactAnswer` (question, one sentence, meaning, plain source + Check the math); detail tiles stay behind "Show details" to keep decisions above the fold.
+- Chart drops bars via `filterBadBars` (local 21-bar median range) and reports the count in the caption/sources; bad ticks must never stretch the axis.
+- Stock Overview is the only content for stock routes; StockDetailLayout hides its page-level tabs for stocks.
 - Stock keyboard commands own Cmd/Ctrl+K on stock routes so the global search does not open over the stock command dialog.

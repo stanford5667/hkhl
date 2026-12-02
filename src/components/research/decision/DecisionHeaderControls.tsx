@@ -9,11 +9,11 @@ export function DecisionHeaderControls({ goal, onGoal, holds, level, onLevel }: 
   goal: Goal; onGoal: (g: Goal) => void; holds: boolean;
   level: ExperienceLevel; onLevel: (v: ExperienceLevel) => void;
 }) {
-  return <div className="flex flex-wrap items-center justify-end gap-1">
-    <div role="radiogroup" aria-label="Your goal" onKeyDown={radioKeys} className="grid grid-cols-4 gap-1">
+  return <div className="flex shrink-0 items-center gap-1">
+    <div role="radiogroup" aria-label="Your goal" onKeyDown={radioKeys} className="flex gap-1">
       {GOALS.map((g, i) => <Button variant="outline" key={g.id} role="radio" aria-checked={goal === g.id}
-        disabled={g.id === 'hold' && !holds} tabIndex={rove(goal === g.id, i, true)} onClick={() => onGoal(g.id)}
-        className={cn('h-auto min-h-9 whitespace-normal px-1 py-1 text-xs', goal === g.id ? SELECTED : UNSELECTED)}>
+        disabled={g.id === 'hold' && !holds} title={g.id === 'hold' && !holds ? 'Available once you own this stock' : undefined} tabIndex={rove(goal === g.id, i, true)} onClick={() => onGoal(g.id)}
+        className={cn('h-8 shrink-0 whitespace-nowrap px-2 py-0 text-xs disabled:pointer-events-auto disabled:cursor-not-allowed', goal === g.id ? SELECTED : UNSELECTED)}>
         {g.id === 'hold' ? 'Keep holding' : g.label}
       </Button>)}
     </div>

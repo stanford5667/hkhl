@@ -38,29 +38,32 @@ export function SummaryStep({ goal, ticker, crumb, title, questions, reviewed, d
           );
         })}
       </ul></>}
-      {disagree && <p className="mt-3 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground"><strong>Where the evidence disagrees:</strong> {disagree}</p>}
-      <p className="mt-4 text-sm text-muted-foreground">Your call. We show the evidence and your rules; we don't recommend.</p>
-      <div role="radiogroup" aria-label={`Your call on ${ticker}`} onKeyDown={radioKeys} className="mt-3 grid grid-cols-3 gap-2">
+      {disagree && <p className="mb-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs text-foreground"><strong>Where the evidence disagrees:</strong> {disagree}</p>}
+      <p className="text-xs text-muted-foreground">Your call. We show the evidence and your rules; we don't recommend.</p>
+      <div role="radiogroup" aria-label={`Your call on ${ticker}`} onKeyDown={radioKeys} className="mt-2 grid grid-cols-3 gap-2">
         {options.map((o, i) => (
           <Button variant="outline" key={o.id} type="button" role="radio" aria-checked={choice === o.id} tabIndex={rove(choice === o.id, i, !!choice)} onClick={() => onChoose(o.id)}
-            className={cn('flex h-auto min-h-[56px] flex-col items-center justify-center rounded-xl whitespace-normal px-2 py-2 text-center', FOCUS, choice === o.id ? SELECTED : UNSELECTED)}>
-            <span className="text-base font-semibold text-foreground">{o.label}</span>
+            className={cn('flex h-auto min-h-[48px] flex-col items-center justify-center rounded-xl whitespace-normal px-2 py-2 text-center', FOCUS, choice === o.id ? SELECTED : UNSELECTED)}>
+            <span className="text-sm font-semibold text-foreground">{o.label}</span>
             <span className="mt-0.5 text-xs text-muted-foreground">{o.meaning}</span>
           </Button>
         ))}
       </div>
-      <Button variant="link" type="button" onClick={() => setShowNotes(s => !s)} className={cn('mt-2 h-auto p-0 self-start text-xs text-cta hover:underline', FOCUS)} aria-expanded={showNotes}>
-        {showNotes ? 'Hide notes' : 'Add your own notes (optional)'}
-      </Button>
-      {showNotes && <div className="mt-2"><ThesisFields value={notes} onChange={setNotes} /></div>}
-      {goal !== 'trade' && <p className="mt-3 text-xs text-muted-foreground">Limits are defaults (10% per stock, 25% per sector). <Link to="/investment-plan" className="text-cta hover:underline">Set your own</Link></p>}
-      <div className={cn("flex items-center justify-between gap-3 pt-3 pb-1", !inline && "sticky bottom-0 z-10 mt-auto border-t border-border bg-card md:border-t-0", inline && "order-last")}>
-        {!inline && backLabel ? <Button variant="outline" type="button" onClick={onBack} className={cn(OUTLINE, 'max-w-[40%] truncate')}>← {backLabel}</Button> : onSetup ? <Button variant="link" className="p-0 text-xs" onClick={onSetup}>Edit setup</Button> : <span />}
-        <Button type="button" disabled={!chosen || saving || saveBlocked} onClick={() => onSave(notes)} className={cn(PRIMARY, "h-auto min-h-10 max-w-[75%] whitespace-normal text-center")} variant="default">
+      <div className={cn("pt-2 pb-1", !inline && "sticky bottom-0 z-10 mt-auto border-t border-border bg-card md:border-t-0", inline && "max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:bg-card")}>
+        {!inline && backLabel && <Button variant="outline" type="button" onClick={onBack} className={cn(OUTLINE, 'mb-2 max-w-[40%] truncate')}>← {backLabel}</Button>}
+        <Button type="button" disabled={!chosen || saving || saveBlocked} onClick={() => onSave(notes)} className={cn(PRIMARY, "h-auto min-h-10 w-full whitespace-normal text-center")} variant="default">
           {saving ? 'Saving…' : chosen ? saveLabel ?? `Save: ${chosen.label}` : 'Choose one above'}
         </Button>
+        {alertLine && <p className="mt-1 text-xs text-muted-foreground">{alertLine}</p>}
       </div>
-      {alertLine && <p className="mt-2 text-xs text-muted-foreground">{alertLine}</p>}
+      <Button variant="link" type="button" onClick={() => setShowNotes(s => !s)} className={cn('mt-1 h-auto p-0 self-start text-xs text-cta hover:underline', FOCUS)} aria-expanded={showNotes}>
+        Notes &amp; setup {showNotes ? '▴' : '▾'}
+      </Button>
+      {showNotes && <div className="mt-2 space-y-2">
+        <ThesisFields value={notes} onChange={setNotes} />
+        {goal !== 'trade' && <p className="text-xs text-muted-foreground">Limits are defaults (10% per stock, 25% per sector). <Link to="/investment-plan" className="text-cta hover:underline">Set your own</Link></p>}
+        {onSetup && <Button variant="link" className="h-auto p-0 text-xs" onClick={onSetup}>Edit setup</Button>}
+      </div>}
     </div>
   );
 }

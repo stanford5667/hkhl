@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Activity, Pause, RotateCcw, ChevronUp, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useDevMode } from '@/contexts/DevModeContext';
@@ -15,13 +16,14 @@ export function DevModeToggle() {
   } = useDevMode();
   
   const [isExpanded, setIsExpanded] = useState(false);
+  const onStock = useLocation().pathname.startsWith('/stock/');
 
   // Only show in development or for debugging
   if (!isDevEnvironment) return null;
 
   return (
     <motion.div
-      className="fixed bottom-40 left-3 right-auto scale-90 origin-bottom-left opacity-60 hover:opacity-100 sm:bottom-20 sm:left-auto sm:right-20 sm:scale-100 sm:opacity-100 z-30"
+      className={onStock ? "fixed bottom-40 left-3 z-30 scale-90 origin-bottom-left opacity-60 hover:opacity-100" : "fixed bottom-40 left-3 right-auto scale-90 origin-bottom-left opacity-60 hover:opacity-100 sm:bottom-20 sm:left-auto sm:right-20 sm:scale-100 sm:opacity-100 z-30"}
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.5 }}

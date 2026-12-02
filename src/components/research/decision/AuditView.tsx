@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useAuth } from '@/contexts/AuthContext';
+import { useExperienceLevel } from '@/hooks/useExperienceLevel';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { QuestionView } from '@/lib/decision/questionSets';
@@ -12,6 +13,12 @@ import { auditCsv, auditSources, SOURCE_LABEL, type Audit, type SourceKind, type
 export function SourceBadge({ kind }: { kind: SourceKind }) {
   return <span className="inline-flex shrink-0 rounded border border-border bg-secondary/40 px-2 py-0.5 text-xs font-medium text-foreground">{SOURCE_LABEL[kind]}</span>;
 }
+/** Standard/Learn wording for provider names; Pro keeps the technical source names. */
+export function plainSource(source: string, pro: boolean) {
+  if (pro) return source;
+  return source.replace(/SEC EDGAR XBRL annual frames/g, 'SEC company annual reports').replace(/\bXBRL\s*/g, '').replace(/\bCY(\d{4})Q4\b/g, 'year-end $1').replace(/\bCY(\d{4})\b/g, 'calendar $1');
+}
+
 export function auditSourceLine(audit: Audit) {
   const providers = audit.steps.filter(s => s.kind === 'provider' && s.value !== '—').map(s => s.source);
   return [...new Set(providers)].join(' · ') || audit.steps.find(s => s.kind === 'user')?.source || 'Not available yet';
@@ -23,6 +30,7 @@ export function AuditView({ ticker, q, onClose, onAuth, onAnswer, questions }: {
   onAnswer: (id: string) => void; questions: QuestionView[];
 }) {
   const { user } = useAuth();
+  const pro = useExperienceLevel().level === 'pro';
   const [report, setReport] = useState(false);
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
@@ -61,7 +69,7 @@ export function AuditView({ ticker, q, onClose, onAuth, onAnswer, questions }: {
         <div className="flex items-start justify-between gap-2"><h4 className="font-semibold">{i + 1}. {s.label}</h4><SourceBadge kind={s.kind} /></div>
         {s.formula && <p className="mt-2 break-words font-mono text-muted-foreground">{s.formula}</p>}
         <p className="mt-2 break-words font-mono text-sm">= {s.value === '—' ? '— · Not available yet' : s.value}</p>
-        <p className="mt-2 break-words text-muted-foreground">{s.source} · {time(s.asOf)}</p>
+        <p className="mt-2 break-words text-muted-foreground">{plainSource(s.source, pro)} · {time(s.asOf)}</p>
       </li>)}
     </ol>
     <div className="hidden max-h-[480px] overflow-auto rounded-lg border border-border md:block">
@@ -70,7 +78,7 @@ export function AuditView({ ticker, q, onClose, onAuth, onAnswer, questions }: {
         <tbody>{a.steps.map((s, i) => <tr key={i} className="border-b border-border align-top">
           <td className="p-2 font-mono">{i + 1}</td><td className="min-w-[180px] max-w-[340px] p-2"><span className="font-medium">{s.label}</span>{s.formula && <p className="mt-1 break-words font-mono text-muted-foreground">{s.formula}</p>}</td>
           <td className="min-w-[100px] max-w-[260px] break-words p-2 font-mono">{s.value === '—' ? '— · Not available yet' : s.value}</td><td className="p-2"><SourceBadge kind={s.kind} /></td>
-          <td className="min-w-[180px] max-w-[320px] break-words p-2">{s.source}<p className="mt-1 text-muted-foreground">{time(s.asOf)}</p></td>
+          <td className="min-w-[180px] max-w-[320px] break-words p-2">{plainSource(s.source, pro)}<p className="mt-1 text-muted-foreground">{time(s.asOf)}</p></td>
         </tr>)}</tbody>
       </table>
     </div>
@@ -97,13 +105,14 @@ export function AuditView({ ticker, q, onClose, onAuth, onAnswer, questions }: {
 }
 
 export function SourcesTable({ questions, extra = [] }: { questions: QuestionView[]; extra?: AuditInput[] }) {
+  const pro = useExperienceLevel().level === 'pro';
   const sources = [...extra, ...auditSources(questions.map(q => q.audit))];
   return <section className="border-t border-border pt-5" aria-label="Where each number comes from">
     <h2 className="text-lg font-semibold text-foreground">Where each number comes from</h2>
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><SourceBadge kind="provider" />Reported input <SourceBadge kind="calculated" />Worked out from inputs <SourceBadge kind="user" />Your saved input</div>
     <p className="mt-2 text-xs text-muted-foreground">Tap any answer, then Check the math, to see every input, step and timestamp.</p>
     <table className="mt-4 w-full table-fixed text-left text-xs"><thead><tr className="border-b border-border"><th className="w-2/5 py-2 pr-3">Data point</th><th className="py-2">Type · Source and as-of</th></tr></thead>
-      <tbody>{sources.map((s, i) => <tr key={i} className="border-b border-border align-top"><td className="break-words py-2 pr-3">{s.label}<p className="font-mono text-muted-foreground">{s.value}</p></td><td className="space-y-1 break-words py-2"><SourceBadge kind={s.kind} /><p>{s.source}</p><p className="text-muted-foreground">{time(s.asOf)}</p></td></tr>)}</tbody>
+      <tbody>{sources.map((s, i) => <tr key={i} className="border-b border-border align-top"><td className="break-words py-2 pr-3">{s.label}<p className="font-mono text-muted-foreground">{s.value}</p></td><td className="space-y-1 break-words py-2"><SourceBadge kind={s.kind} /><p>{plainSource(s.source, pro)}</p><p className="text-muted-foreground">{time(s.asOf)}</p></td></tr>)}</tbody>
     </table>
   </section>;
 }

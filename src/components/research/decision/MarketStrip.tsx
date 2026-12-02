@@ -18,7 +18,7 @@ export function MarketStrip({
   const q = useMarketStrip(sector),
     [selected, setSelected] = useState<number | null>(null);
   return (
-    <div className="flex flex-wrap gap-2" aria-label="Market context">
+    <div className="flex shrink-0 gap-1" aria-label="Market context">
       {q.isLoading ? (
         <Skeleton className="h-8 w-64" />
       ) : (
@@ -27,7 +27,7 @@ export function MarketStrip({
             <TooltipTrigger asChild>
               <Button
                 variant="outline"
-                className="h-auto min-h-8 whitespace-normal px-2 py-1 text-xs"
+                className="h-8 whitespace-nowrap px-2 py-0 text-xs"
                 onClick={() => setSelected(i)}
               >
                 {pro ? item.proText : item.text}

@@ -135,3 +135,22 @@ export function pastDropsStudy(bars: PriceBar[], stopPct: number | null, horizon
   const stopFirst = n && rows.every(r => r.stop_first !== '') ? rows.reduce((s, r) => s + Number(r.stop_first), 0) : null;
   return { n, median, stopFirst, todayGap, rows, horizon, first: bars[0]?.date, last: last?.date };
 }
+
+/**
+ * Drops bars whose high or low sits more than 3× the median daily range away from the close —
+ * bad provider ticks (e.g. an unadjusted print), not real trading. The median comes from the
+ * surrounding 21 bars so a stock that became more volatile is not flagged. Returns what was ignored.
+ */
+export function filterBadBars<T extends PriceBar>(bars: T[]): { bars: T[]; ignored: T[] } {
+  const range = (b: PriceBar) => b.high != null && b.low != null && b.high >= b.low ? b.high - b.low : null;
+  if (bars.length < 5) return { bars, ignored: [] };
+  const ignored: T[] = []; const kept: T[] = [];
+  bars.forEach((b, i) => {
+    const near = bars.slice(Math.max(0, i - 10), i + 11).filter((_, j) => j !== Math.min(i, 10)).map(range).filter((r): r is number => r != null).sort((x, y) => x - y);
+    const median = near.length ? near[Math.floor(near.length / 2)] : 0;
+    const limit = 3 * median;
+    const bad = (b.low != null && b.low <= 0) || (median > 0 && ((b.high != null && b.high - b.close > limit) || (b.low != null && b.close - b.low > limit)));
+    (bad ? ignored : kept).push(b);
+  });
+  return { bars: kept, ignored };
+}

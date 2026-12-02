@@ -12,3 +12,22 @@ export function priceSummary(r3: number | null, r1: number | null, price: number
   if (price != null && sma50 != null) parts.push(`${price >= sma50 ? 'above' : 'below'} its 50-day average ${usd(sma50, 2)}`);
   return parts.join(' · ');
 }
+
+/** "Dec 1" from a YYYY-MM-DD close date, without timezone shifts. */
+export function closeDay(date?: string | null): string {
+  if (!date) return 'date not supplied';
+  const d = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+/** Quote time for the header: "as of 3:42 PM ET" during the session, otherwise "as of Dec 1 close". */
+export function quoteAsOf(ts: number | null | undefined, now = Date.now()): string {
+  if (ts == null || !Number.isFinite(ts)) return 'time not supplied';
+  const et = (t: number, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', ...o });
+  const sameDay = et(ts, { dateStyle: 'short' }) === et(now, { dateStyle: 'short' });
+  const [h, m] = et(ts, { hour: '2-digit', minute: '2-digit', hour12: false }).split(':').map(Number);
+  const mins = (h % 24) * 60 + m;
+  if (mins === 0) return `as of ${et(ts, { month: 'short', day: 'numeric' })} (time not supplied)`;
+  if (sameDay && mins < 960) return `as of ${et(ts, { hour: 'numeric', minute: '2-digit' })} ET`;
+  return `as of ${et(ts, { month: 'short', day: 'numeric' })} close`;
+}

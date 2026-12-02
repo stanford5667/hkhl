@@ -212,7 +212,7 @@ export function FloatingHelpWidget() {
   return (
     <>
       {/* Floating Button - Desktop only */}
-      <div className="fixed right-6 bottom-20 md:bottom-6 z-40">
+      <div className={location.pathname.startsWith('/stock/') ? "fixed left-4 bottom-20 md:bottom-6 z-40" : "fixed right-6 bottom-20 md:bottom-6 z-40"}>
         <Popover open={isOpen} onOpenChange={setIsOpen}>
           <PopoverTrigger asChild>
             <Button

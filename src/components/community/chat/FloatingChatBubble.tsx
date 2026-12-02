@@ -124,7 +124,7 @@ export function FloatingChatBubble() {
   };
 
   return (
-    <div className="fixed right-6 bottom-20 md:bottom-6 z-50">
+    <div className={location.pathname.startsWith('/stock/') ? "fixed left-20 bottom-20 md:bottom-6 z-50" : "fixed right-6 bottom-20 md:bottom-6 z-50"}>
       <AnimatePresence>
         {isOpen && (
           <motion.div

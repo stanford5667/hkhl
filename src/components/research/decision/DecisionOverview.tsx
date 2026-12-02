@@ -1,5 +1,5 @@
 import type { AuditInput } from '@/lib/decision/provenance';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -19,13 +19,20 @@ import { shortDate, usd } from '@/lib/decision/format';
 import { toast } from 'sonner';
 import { PriceStrip } from './PriceStrip';
 import { SetupPanel } from './SetupPanel';
-import { QuestionStep } from './QuestionStep';
+import { CompactAnswer } from './CompactAnswer';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { filterBadBars } from '@/lib/decision/priceStats';
 import { SummaryStep } from './SummaryStep';
 import { SavedStep } from './SavedStep';
 import { AuditView, SourcesTable } from './AuditView';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { CARD, CHIP, SELECTED, UNSELECTED } from './ui';
+import { CARD, CHIP, FOCUS, SELECTED, UNSELECTED } from './ui';
+
+export const SECTION_TABS = [
+  { id: 'overview', label: 'Chart' }, { id: 'financials', label: 'Financials' }, { id: 'news', label: 'News' },
+  { id: 'sec', label: 'Filings' }, { id: 'backtest', label: 'Backtest' }, { id: 'quant-lab', label: 'Trading Lab' },
+] as const;
 import { useTradePlan } from '@/hooks/useTradePlan';
 import { buildTradePlan, type TradeRules } from '@/lib/decision/tradePlan';
 import { pastDropsQuestion } from '@/lib/decision/tradeAnswers';
@@ -39,7 +46,9 @@ import { useMarketStrip } from '@/hooks/useMarketStrip';
 interface Props {
   level: ExperienceLevel;
   quoteInputs?: AuditInput[];
-  ticker: string; sector?: string | null; price: number | null; dayLow?: number | null; dayHigh?: number | null; onTab: (tab: string) => void;
+  ticker: string; sector?: string | null; price: number | null; dayLow?: number | null; dayHigh?: number | null;
+  /** Section shown inside the left card ('overview' = chart). */
+  section: string; onSection: (tab: string) => void; renderSection?: (tab: string) => ReactNode;
 }
 
 /** Shared evidence and inline decisions; only presentation changes between desktop and mobile. */
@@ -74,7 +83,7 @@ interface Setup {
   onSetup: (p: { amount?: number; limit?: number; accountSize?: number | null }) => void;
 }
 
-function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTab, goal, resolved, setup }: Props & { goal: Goal; resolved: ReturnType<typeof useResolvedMetrics>; setup: Setup }) {
+function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, section, onSection, renderSection, goal, resolved, setup }: Props & { goal: Goal; resolved: ReturnType<typeof useResolvedMetrics>; setup: Setup }) {
   const { user } = useAuth();
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024);
   useEffect(() => {
@@ -165,9 +174,9 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
 
   const panel = resolved.barsLoading || (peerDependent && ['business', 'price', 'growth', 'reason'].includes(q.id))
     ? <div className="space-y-3" aria-busy="true"><p className="text-sm text-muted-foreground">{resolved.barsLoading ? 'Loading price history…' : 'Gathering sector peers…'}</p><Skeleton className="h-8" /><Skeleton className="h-24" /></div>
-    : <QuestionStep inline key={q.id} q={q} index={qIndex} total={questions.length} prevLabel={null} nextLabel="" crumb={crumb} autoFocus={false}
+    : <CompactAnswer key={q.id} q={q} ticker={ticker} pro={level === 'pro'}
       onAudit={() => { setPastAudit(false); setAuditOpen(true); }} onAccount={() => { setEditing(true); setAuditOpen(false); }} accountMissing={!setup.accountSize && q.id === 'loss'}
-      onPrev={() => {}} onNext={() => {}} onTab={tab => { setAuditOpen(false); onTab(tab); }}
+      onTab={tab => { setAuditOpen(false); onSection(tab); }}
       learn={goal === 'learn'} guess={state.guesses[q.id]}
       onGuess={i => { dispatch({ type: 'guess', id: q.id, option: i }); void saveGuesses({ ...state.guesses, [q.id]: i }, qIndex); }}
       drawdown={ctx.drawdown} bars={bars} amount={amount} />;
@@ -194,18 +203,26 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
           You bought {ticker} on {shortDate(since)}{holding?.costPerShare ? ` at ${usd(holding.costPerShare, 2)}` : ''}. Here's what to review.
         </p>
       )}
-      <div className="grid grid-cols-1 gap-4 lg:h-[calc(100dvh-300px)] lg:min-h-[520px] lg:grid-cols-12 lg:gap-6">
-        <div className={cn('order-3 min-w-0 lg:order-1 lg:col-span-7 lg:min-h-0', goal === 'trade' && 'lg:overflow-y-auto')}>
+      <div className="grid grid-cols-1 gap-4 lg:h-[calc(100dvh-200px)] lg:min-h-[600px] lg:grid-cols-12 lg:gap-6">
+        <div className={cn(CARD, 'order-3 flex min-w-0 flex-col !p-3 md:!p-4 lg:order-1 lg:col-span-7 lg:min-h-0')}>
+          <div role="tablist" aria-label="Stock sections" className="mb-2 flex shrink-0 gap-1 overflow-x-auto scrollbar-hide border-b border-border pb-2">
+            {SECTION_TABS.map(t => <button key={t.id} type="button" role="tab" aria-selected={section === t.id} onClick={() => { setAuditOpen(false); onSection(t.id); }}
+              className={cn('h-8 shrink-0 rounded-md border px-3 text-xs font-medium', FOCUS, section === t.id ? 'border-cta bg-cta/10 text-foreground' : 'border-transparent text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>{t.label}</button>)}
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {auditOpen && !isMobile && auditQuestion
-            ? <div className={cn(CARD, 'h-full overflow-y-auto')}><AuditView ticker={ticker} q={auditQuestion} questions={auditQuestions} onAnswer={go} onClose={() => setAuditOpen(false)} onAuth={() => setAuthOpen(true)} /></div>
-            : <><PriceStrip compactLayout={goal !== 'trade'} bars={bars} goal={goal} since={goal === 'hold' ? since : null} metrics={metrics} dayLow={dayLow} dayHigh={dayHigh} price={livePrice} loading={resolved.barsLoading} error={resolved.barsError}
-                level={level} tradePrices={goal === 'trade' && !storedPlan.loading && !storedPlan.error ? tradePlan.prices : null} floor={tradePlan.floor} onPlanChange={storedPlan.change} />
-              {pastQuestion && !resolved.barsLoading && <PastDropsPanel q={pastQuestion} pro={level === 'pro'} onAudit={() => { setPastAudit(true); setAuditOpen(true); }} />}</>}
+            ? <AuditView ticker={ticker} q={auditQuestion} questions={auditQuestions} onAnswer={go} onClose={() => setAuditOpen(false)} onAuth={() => setAuthOpen(true)} />
+            : section !== 'overview' && renderSection ? <div className="min-h-[480px]">{renderSection(section)}</div>
+            : <><div className="flex min-h-[460px] flex-[1_0_auto] flex-col"><PriceStrip bare bars={bars} goal={goal} since={goal === 'hold' ? since : null} metrics={metrics} dayLow={dayLow} dayHigh={dayHigh} price={livePrice} loading={resolved.barsLoading} error={resolved.barsError}
+                level={level} tradePrices={goal === 'trade' && !storedPlan.loading && !storedPlan.error ? tradePlan.prices : null} floor={tradePlan.floor} onPlanChange={storedPlan.change} /></div>
+              {pastQuestion && !resolved.barsLoading && <div className="mt-2 shrink-0"><PastDropsPanel q={pastQuestion} pro={level === 'pro'} onAudit={() => { setPastAudit(true); setAuditOpen(true); }} /></div>}</>}
+          </div>
         </div>
-        <section className="contents lg:order-2 lg:col-span-5 lg:flex lg:min-h-0 lg:flex-col" aria-label="Stock answers and decision">
+        <section className="contents lg:order-2 lg:col-span-5 lg:flex lg:min-h-0 lg:flex-col lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:p-4" aria-label="Stock answers and decision">
           <div className="order-1 shrink-0">
-            <div className="mb-3 flex items-start justify-between gap-3"><h2 className="text-lg font-semibold text-foreground">{title}</h2><span className="shrink-0 text-xs text-muted-foreground">{reviewedCount(state, questions.map(q => q.id))} of {questions.length} seen</span></div>
-            <div role="tablist" aria-label="Decision answers" className="grid auto-cols-[minmax(100px,1fr)] grid-flow-col gap-1 overflow-x-auto snap-x snap-mandatory lg:auto-cols-fr !rounded-none !border-0 !bg-transparent !p-0"
+            <div className="mb-2 flex items-start justify-between gap-3"><h2 className="text-base font-semibold leading-snug text-foreground">{title}</h2><span className="shrink-0 text-xs text-muted-foreground">{reviewedCount(state, questions.map(q => q.id))} of {questions.length} seen</span></div>
+            <TooltipProvider delayDuration={200}>
+            <div role="tablist" aria-label="Decision answers" className="grid auto-cols-[minmax(92px,1fr)] grid-flow-col gap-1 overflow-x-auto snap-x snap-mandatory lg:auto-cols-fr"
               onKeyDown={e => {
                 if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
                 e.preventDefault();
@@ -213,14 +230,20 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
                 const index = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (qIndex + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
                 tabs[index]?.focus(); tabs[index]?.click();
               }}>
-              {questions.map((answer, index) => <Button variant="outline" key={answer.id} id={`answer-tab-${answer.id}`} role="tab" aria-selected={q.id === answer.id} aria-controls="selected-answer" tabIndex={q.id === answer.id ? 0 : -1} onClick={() => go(answer.id)}
-                className={cn('h-auto min-h-[80px] !rounded-md min-w-0 snap-start flex-col justify-between gap-2 whitespace-normal px-1 py-2 text-center text-xs', q.id === answer.id ? SELECTED : UNSELECTED)}>
-                <span className="font-medium">{answer.label}</span><span className={cn('w-full rounded-md border px-0.5 py-1 text-xs', CHIP[answer.status])}>{answer.chip}</span>
-              </Button>)}
+              {questions.map(answer => {
+                const reason = answer.short === '—' ? (answer.answer && answer.answer !== 'Not available yet' ? answer.answer : 'Not available yet: the data for this answer is missing') : null;
+                const btn = <Button variant="outline" key={answer.id} id={`answer-tab-${answer.id}`} role="tab" aria-selected={q.id === answer.id} aria-controls="selected-answer" tabIndex={q.id === answer.id ? 0 : -1} onClick={() => go(answer.id)}
+                  aria-description={reason ?? undefined}
+                  className={cn('h-auto min-h-[56px] !rounded-md min-w-0 snap-start flex-col justify-between gap-1 whitespace-normal px-1 py-1.5 text-center text-xs', q.id === answer.id ? SELECTED : UNSELECTED)}>
+                  <span className="font-medium leading-tight">{answer.label}</span><span className={cn('w-full rounded-md border px-0.5 py-0.5 text-xs', CHIP[answer.status])}>{answer.chip}</span>
+                </Button>;
+                return reason ? <Tooltip key={answer.id}><TooltipTrigger asChild>{btn}</TooltipTrigger><TooltipContent className="max-w-[240px] text-xs">{reason}</TooltipContent></Tooltip> : btn;
+              })}
             </div>
+            </TooltipProvider>
           </div>
-          <div ref={panelRef} id="selected-answer" role="tabpanel" aria-labelledby={`answer-tab-${q.id}`} className="order-2 min-h-0 py-4 lg:flex-1 lg:overflow-y-auto lg:pr-1" aria-live="polite">{panel}{goal === 'trade' && <>{planBox}{decisionArea}</>}</div>
-          {goal !== 'trade' && <div className="order-4 shrink-0">{decisionArea}</div>}
+          <div ref={panelRef} id="selected-answer" role="tabpanel" aria-labelledby={`answer-tab-${q.id}`} className={cn('order-2 py-3 lg:min-h-0', goal === 'trade' ? 'lg:flex-1 lg:overflow-y-auto lg:pr-1' : 'lg:shrink lg:overflow-y-auto')} aria-live="polite">{panel}{goal === 'trade' && <div className="mt-3 space-y-3">{planBox}{decisionArea}</div>}</div>
+          {goal !== 'trade' && <div className="order-4 shrink-0 lg:mt-auto">{decisionArea}</div>}
         </section>
       </div>
       {goal === 'trade' && !resolved.barsLoading && <TradeComparison ctx={ctx} sector={peerSector} open={compareOpen} onOpenChange={setCompareOpen} />}
@@ -232,7 +255,7 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, onTa
         <SheetTitle className="sr-only">Check the math</SheetTitle><SheetDescription className="sr-only">Inputs, calculations, sources and timestamps for this answer</SheetDescription>
         {auditQuestion && <AuditView ticker={ticker} q={auditQuestion} questions={auditQuestions} onAnswer={go} onClose={() => setAuditOpen(false)} onAuth={() => { setAuditOpen(false); setAuthOpen(true); }} />}
       </SheetContent></Sheet>}
-      <SourcesTable questions={auditQuestions} extra={[...market.sources, ...(quoteInputs ?? []), ...(['return_3m', 'return_1y', 'sma50'] as const).flatMap(id => metrics[id].auditSteps ?? []), { label: 'Chart candles and volume', value: `${bars.length} daily bars`, kind: 'provider', source: 'Polygon.io', asOf: bars[bars.length - 1]?.date }]} />
+      <SourcesTable questions={auditQuestions} extra={[...market.sources, ...(quoteInputs ?? []), ...(['return_3m', 'return_1y', 'sma50'] as const).flatMap(id => metrics[id].auditSteps ?? []), { label: 'Chart candles and volume', value: `${bars.length} daily bars`, kind: 'provider', source: 'Polygon.io', asOf: bars[bars.length - 1]?.date }, ...(() => { const n = filterBadBars(bars).ignored.length; return n ? [{ label: 'Chart bad-bar filter', value: `${n} bad price bar${n > 1 ? 's' : ''} ignored (high or low more than 3× the median daily range from the close)`, kind: 'calculated' as const, source: 'Chart display only', asOf: bars[bars.length - 1]?.date }] : []; })()]} />
       <p className="text-right text-xs text-muted-foreground">Your call. We show the evidence and your rules; we don't recommend.</p>
       <AuthGateDialog open={authOpen} onOpenChange={setAuthOpen} title="Sign in to save your decision" />
     </div>

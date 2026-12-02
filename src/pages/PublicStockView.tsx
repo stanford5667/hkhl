@@ -30,7 +30,8 @@ import { ALAOverviewTab } from '@/components/research';
 import { DecisionOverview } from '@/components/research/decision/DecisionOverview';
 import { StockCommandBar, stockCommand } from '@/components/research/decision/StockCommandBar';
 import { MarketStrip } from '@/components/research/decision/MarketStrip';
-import { ExperienceLevelToggle } from '@/components/education/ExperienceLevelToggle';
+import { DecisionHeaderControls } from '@/components/research/decision/DecisionHeaderControls';
+import { quoteAsOf } from '@/lib/decision/format';
 import { NotificationBell } from '@/components/community/NotificationBell';
 import { useExperienceLevel } from '@/hooks/useExperienceLevel';
 import { useStockGoal } from '@/hooks/useStockDecision';
@@ -182,6 +183,15 @@ export default function PublicStockView() {
       'overview'
   );
 
+
+  // Section tab mirrors ?tab= so deep links and back/forward keep the same section.
+  const changeTab = useCallback((tab: string) => {
+    setActiveTab(tab);
+    const params = new URLSearchParams(window.location.search);
+    if (tab === 'overview') params.delete('tab'); else params.set('tab', tab);
+    const qs = params.toString();
+    navigate({ search: qs ? `?${qs}` : '' }, { replace: true, state: location.state });
+  }, [navigate, location.state]);
 
   // Get asset-specific tabs - Must be before any early returns
   const assetTabs = useMemo(() => {
@@ -426,8 +436,8 @@ export default function PublicStockView() {
   }
 
   // Render tab content based on active tab and asset type
-  const renderTabContent = () => {
-    switch (activeTab) {
+  const renderTabContent = (tab: string = activeTab) => {
+    switch (tab) {
       case 'overview':
         return (
           <div className="p-3 md:p-4 space-y-4">
@@ -450,7 +460,7 @@ export default function PublicStockView() {
             ) : isStock ? (
               <DecisionOverview level={stockLevel} ticker={ticker} sector={details?.sector} price={quote?.price ?? null}
                 quoteInputs={quote ? [{ label: 'Day high / low', value: `${quote.high} / ${quote.low}`, kind: 'provider', source: 'Polygon.io', asOf: quote.timestamp && Number.isFinite(quote.timestamp) ? new Date(quote.timestamp).toISOString() : undefined }, { label: 'Current quote', value: String(quote.price), kind: 'provider', source: 'Polygon.io', asOf: quote.timestamp && Number.isFinite(quote.timestamp) ? new Date(quote.timestamp).toISOString() : undefined }, { label: 'Day price change (%)', value: String(quote.changePercent), kind: 'provider', source: 'Polygon.io', asOf: quote.timestamp && Number.isFinite(quote.timestamp) ? new Date(quote.timestamp).toISOString() : undefined }] : []}
-                dayLow={quote?.low ?? null} dayHigh={quote?.high ?? null} onTab={setActiveTab} />
+                dayLow={quote?.low ?? null} dayHigh={quote?.high ?? null} section={activeTab} onSection={changeTab} renderSection={t => renderTabContent(t)} />
             ) : (
               <ALAOverviewTab
                 ticker={ticker}
@@ -583,11 +593,13 @@ export default function PublicStockView() {
       companyName={details?.name}
       exchange={details?.primaryExchange}
       activeTab={activeTab}
-      onTabChange={setActiveTab}
+      onTabChange={changeTab}
+      hideTabs={isStock}
+      headerMarket={isStock ? <MarketStrip sector={details?.sector} pro={stockLevel === 'pro'} /> : undefined}
       tabs={isStock ? stockTabs : assetTabs}
-      headerCenter={isStock ? <div className="flex flex-wrap items-center justify-end gap-2"><MarketStrip sector={details?.sector} pro={stockLevel === 'pro'} /><ExperienceLevelToggle stock value={stockLevel} onChange={setStockLevel} />{stockGoal === 'trade' && <Button variant="outline" size="sm" onClick={() => { setActiveTab('overview'); setTimeout(() => stockCommand('compare'), 150); }}>Compare</Button>}<StockCommandBar onGoal={setStockGoal} onLevel={setStockLevel} holds={holdsStock} onDecide={() => setActiveTab('overview')} /><NotificationBell /></div> : undefined}
+      headerCenter={isStock ? <div className="flex w-max min-w-full items-center justify-end gap-2"><DecisionHeaderControls goal={stockGoal} onGoal={setStockGoal} holds={holdsStock} level={stockLevel} onLevel={setStockLevel} />{stockGoal === 'trade' && <Button variant="outline" size="sm" onClick={() => { setActiveTab('overview'); setTimeout(() => stockCommand('compare'), 150); }}>Compare</Button>}<StockCommandBar onGoal={setStockGoal} onLevel={setStockLevel} holds={holdsStock} onDecide={() => changeTab('overview')} /><NotificationBell /><div className="md:hidden"><MarketStrip sector={details?.sector} pro={stockLevel === 'pro'} /></div></div> : undefined}
       onBack={() => navigate(-1)}
-      quoteSource={isStock ? `Polygon.io · ${quote?.timestamp && Number.isFinite(quote.timestamp) ? new Date(quote.timestamp).toISOString() : 'time not supplied'}` : undefined}
+      quoteSource={isStock ? `Polygon.io · ${quoteAsOf(quote?.timestamp)}` : undefined}
       price={quote?.price}
       change={quote?.change}
       changePercent={quote?.changePercent}
@@ -596,7 +608,7 @@ export default function PublicStockView() {
       onAddToPortfolio={isStock ? undefined : handleAddToPortfolio}
       sector={details?.sector}
     >
-      {renderTabContent()}
+      {isStock ? renderTabContent('overview') : renderTabContent()}
       {watch.dialog}
       <AddToPortfolioDialog open={addOpen} onOpenChange={setAddOpen} ticker={ticker} price={quote?.price} details={details} />
     </StockDetailLayout>
