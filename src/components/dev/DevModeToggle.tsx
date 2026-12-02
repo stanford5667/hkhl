@@ -19,11 +19,12 @@ export function DevModeToggle() {
   const onStock = useLocation().pathname.startsWith('/stock/');
 
   // Only show in development or for debugging
-  if (!isDevEnvironment) return null;
+  // Stock pages have no free corner; keep the dev toggle off them so it never covers controls.
+  if (!isDevEnvironment || onStock) return null;
 
   return (
     <motion.div
-      className={onStock ? "fixed bottom-40 left-3 z-30 scale-90 origin-bottom-left opacity-60 hover:opacity-100" : "fixed bottom-40 left-3 right-auto scale-90 origin-bottom-left opacity-60 hover:opacity-100 sm:bottom-20 sm:left-auto sm:right-20 sm:scale-100 sm:opacity-100 z-30"}
+      className={onStock ? "fixed top-[60px] right-4 z-30 scale-90 origin-top-right opacity-60 hover:opacity-100" : "fixed bottom-40 left-3 right-auto scale-90 origin-bottom-left opacity-60 hover:opacity-100 sm:bottom-20 sm:left-auto sm:right-20 sm:scale-100 sm:opacity-100 z-30"}
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.5 }}

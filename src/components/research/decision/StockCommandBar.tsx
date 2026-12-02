@@ -73,7 +73,7 @@ export function StockCommandBar({
       <Button
         variant="outline"
         size="sm"
-        aria-label="Open stock commands"
+        aria-label="Open stock commands" className="px-2"
         onClick={() => setOpen(true)}
       >
         ⌘K

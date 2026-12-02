@@ -59,7 +59,7 @@ export function PriceStrip(props: {
 
 function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor, level = 'intermediate', onPlanChange, bare }: Parameters<typeof PriceStrip>[0]) {
   const { bars, ignored } = useMemo(() => filterBadBars(rawBars), [rawBars]);
-  const initial: Range = goal === 'trade' ? '3M' : goal === 'hold' && since ? 'since' : '5Y';
+  const initial: Range = goal === 'trade' ? '3M' : goal === 'hold' && since ? 'since' : '1Y';
   const [range, setRange] = useState<Range>(initial);
   const [interval, setInterval] = useState<Interval>(goal === 'trade' ? 'D' : 'W');
   const box = useRef<HTMLDivElement>(null);
@@ -178,7 +178,7 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
         </div>
         <span className="text-xs text-muted-foreground">{interval === 'D' ? '50-day' : '50-week'} average · volume</span>
       </div>
-      <div ref={box} data-testid="candle-chart" role="img" aria-label={`Candlestick price chart. ${summary}${tradePrices ? `. Buy at ${tradePrices.entry.toFixed(2)}, Sell if ${tradePrices.stop.toFixed(2)}, Take profit ${tradePrices.target.toFixed(2)}${floor != null ? `, Floor ${floor.toFixed(2)}` : ''}` : ''}`} className="min-h-[380px] min-w-0 flex-1" />
+      <div ref={box} data-testid="candle-chart" role="img" aria-label={`Candlestick price chart. ${summary}${tradePrices ? `. Buy at ${tradePrices.entry.toFixed(2)}, Sell if ${tradePrices.stop.toFixed(2)}, Take profit ${tradePrices.target.toFixed(2)}${floor != null ? `, Floor ${floor.toFixed(2)}` : ''}` : ''}`} className={cn("min-w-0 flex-1", goal === "trade" ? "min-h-[380px]" : "min-h-[300px]")} />
       <p className="text-xs text-muted-foreground">Prices: Polygon.io · {interval === 'D' ? 'daily' : 'weekly'}, through {closeDay(rawBars[rawBars.length - 1]?.date)} close{ignored.length ? ` · ${ignored.length} bad price bar${ignored.length > 1 ? 's' : ''} ignored` : ''}{goal === 'trade' && tradePrices ? ' · Drag the Buy, Sell-if and Take-profit lines to change your plan.' : ''}</p>
     </section>
   );

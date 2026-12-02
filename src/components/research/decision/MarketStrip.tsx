@@ -27,10 +27,10 @@ export function MarketStrip({
             <TooltipTrigger asChild>
               <Button
                 variant="outline"
-                className="h-8 whitespace-nowrap px-2 py-0 text-xs"
+                className="h-8 whitespace-nowrap px-1 py-0 text-xs" aria-label={item.text}
                 onClick={() => setSelected(i)}
               >
-                {pro ? item.proText : item.text}
+                {pro ? item.proText : item.text.replace('Market fear (VIX)', 'Fear').replace(/ \((calm|normal|high|very high)\)$/, ' · $1')}
               </Button>
             </TooltipTrigger>
             <TooltipContent className="max-w-72 text-xs">

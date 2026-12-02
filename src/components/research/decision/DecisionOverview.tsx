@@ -37,6 +37,9 @@ import { useTradePlan } from '@/hooks/useTradePlan';
 import { buildTradePlan, type TradeRules } from '@/lib/decision/tradePlan';
 import { pastDropsQuestion } from '@/lib/decision/tradeAnswers';
 import { TradePlanBox } from './TradePlanBox';
+import { LimitsBox } from './LimitsBox';
+import { limitsBox, positionBox } from '@/lib/decision/limitsBox';
+import { sectorEtf } from '@/lib/decision/tradeRecord';
 import { PastDropsPanel } from './PastDropsPanel';
 import { TradeRecordBox } from './TradeRecordBox';
 import { TradeComparison } from './TradeComparison';
@@ -193,6 +196,15 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
   </div>;
 
   const since = holding?.since ?? decision.data?.created_at?.slice(0, 10) ?? null;
+  const auditAnswer = (id: string) => { go(id); setPastAudit(false); setAuditOpen(true); };
+  const sectorLabel = sectorEtf(peerSector)?.label ?? peerSector ?? 'Sector';
+  const limitsNode = goal === 'own' || goal === 'learn'
+    ? (() => { const b = limitsBox({ amount, limit, drawdownPct: metrics.max_drawdown_1y?.value ?? null, sectorName: sectorLabel, fit: fitQ.fit ?? null });
+        return <LimitsBox title="Your limits" subtitle={`From your settings: ${usd(amount)} to invest · ${limit}% drop limit${setup.amountDefault || setup.limitDefault ? ' (default)' : ''}`} tiles={b.tiles} rules={b.rules} onAudit={auditAnswer} onEdit={() => setEditing(true)} historyGoals={['own', 'learn']} />; })()
+    : goal === 'hold' && holding
+      ? (() => { const b = positionBox({ shares: holding.shares, costPerShare: holding.costPerShare, price: livePrice, heldWeight, limit, sellCondition: decision.data?.sell_condition ?? null });
+          return <LimitsBox title="Your position" subtitle={`From your holdings${holding.since ? ` · since ${shortDate(holding.since)}` : ''} · ${limit}% drop limit`} tiles={b.tiles} rules={b.rules} onAudit={auditAnswer} onEdit={() => setEditing(true)} />; })()
+      : null;
   const planBox = goal === 'trade' ? storedPlan.loading ? <Skeleton className="h-48" /> : <TradePlanBox plan={tradePlan} rules={setup.tradeRules} account={setup.accountSize} level={level} trend={questions[0]} earnings={ctx.nextEarnings}
     onChange={storedPlan.change} onReset={() => { if (tradePlan.suggested) storedPlan.change(tradePlan.suggested); }} onRules={setup.onRules}
     onAccount={() => setEditing(true)} onAudit={() => { go('loss'); setAuditOpen(true); }} saving={storedPlan.saving} error={storedPlan.error}><TradeRecordBox ticker={ticker} withTrend={withTrend} pro={level === 'pro'} /></TradePlanBox> : null;
@@ -203,7 +215,7 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
           You bought {ticker} on {shortDate(since)}{holding?.costPerShare ? ` at ${usd(holding.costPerShare, 2)}` : ''}. Here's what to review.
         </p>
       )}
-      <div className="grid grid-cols-1 gap-4 lg:h-[calc(100dvh-200px)] lg:min-h-[600px] lg:grid-cols-12 lg:gap-6">
+      <div className={cn("grid grid-cols-1 gap-4 lg:min-h-[600px] lg:grid-cols-12 lg:gap-6", goal === 'hold' && since ? 'lg:h-[calc(100dvh-236px)]' : 'lg:h-[calc(100dvh-176px)]')}>
         <div className={cn(CARD, 'order-3 flex min-w-0 flex-col !p-3 md:!p-4 lg:order-1 lg:col-span-7 lg:min-h-0')}>
           <div role="tablist" aria-label="Stock sections" className="mb-2 flex shrink-0 gap-1 overflow-x-auto scrollbar-hide border-b border-border pb-2">
             {SECTION_TABS.map(t => <button key={t.id} type="button" role="tab" aria-selected={section === t.id} onClick={() => { setAuditOpen(false); onSection(t.id); }}
@@ -213,7 +225,7 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
           {auditOpen && !isMobile && auditQuestion
             ? <AuditView ticker={ticker} q={auditQuestion} questions={auditQuestions} onAnswer={go} onClose={() => setAuditOpen(false)} onAuth={() => setAuthOpen(true)} />
             : section !== 'overview' && renderSection ? <div className="min-h-[480px]">{renderSection(section)}</div>
-            : <><div className="flex min-h-[460px] flex-[1_0_auto] flex-col"><PriceStrip bare bars={bars} goal={goal} since={goal === 'hold' ? since : null} metrics={metrics} dayLow={dayLow} dayHigh={dayHigh} price={livePrice} loading={resolved.barsLoading} error={resolved.barsError}
+            : <><div className={cn("flex flex-col", goal === "trade" ? "min-h-[460px] flex-[1_0_auto]" : "min-h-[420px] flex-1")}><PriceStrip bare bars={bars} goal={goal} since={goal === 'hold' ? since : null} metrics={metrics} dayLow={dayLow} dayHigh={dayHigh} price={livePrice} loading={resolved.barsLoading} error={resolved.barsError}
                 level={level} tradePrices={goal === 'trade' && !storedPlan.loading && !storedPlan.error ? tradePlan.prices : null} floor={tradePlan.floor} onPlanChange={storedPlan.change} /></div>
               {pastQuestion && !resolved.barsLoading && <div className="mt-2 shrink-0"><PastDropsPanel q={pastQuestion} pro={level === 'pro'} onAudit={() => { setPastAudit(true); setAuditOpen(true); }} /></div>}</>}
           </div>
@@ -234,16 +246,16 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
                 const reason = answer.short === '—' ? (answer.answer && answer.answer !== 'Not available yet' ? answer.answer : 'Not available yet: the data for this answer is missing') : null;
                 const btn = <Button variant="outline" key={answer.id} id={`answer-tab-${answer.id}`} role="tab" aria-selected={q.id === answer.id} aria-controls="selected-answer" tabIndex={q.id === answer.id ? 0 : -1} onClick={() => go(answer.id)}
                   aria-description={reason ?? undefined}
-                  className={cn('h-auto min-h-[56px] !rounded-md min-w-0 snap-start flex-col justify-between gap-1 whitespace-normal px-1 py-1.5 text-center text-xs', q.id === answer.id ? SELECTED : UNSELECTED)}>
-                  <span className="font-medium leading-tight">{answer.label}</span><span className={cn('w-full rounded-md border px-0.5 py-0.5 text-xs', CHIP[answer.status])}>{answer.chip}</span>
+                  className={cn('h-[64px] !rounded-md min-w-0 snap-start flex-col justify-between gap-1 whitespace-normal border px-1 py-1.5 text-center text-xs', q.id === answer.id ? 'border-cta bg-cta/10 text-foreground' : 'border-border text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>
+                  <span className="line-clamp-2 flex h-8 items-center text-xs font-medium leading-4">{answer.label}</span><span className={cn('w-full truncate rounded border px-0.5 py-0.5 text-xs leading-4', CHIP[answer.status])}>{answer.chip}</span>
                 </Button>;
                 return reason ? <Tooltip key={answer.id}><TooltipTrigger asChild>{btn}</TooltipTrigger><TooltipContent className="max-w-[240px] text-xs">{reason}</TooltipContent></Tooltip> : btn;
               })}
             </div>
             </TooltipProvider>
           </div>
-          <div ref={panelRef} id="selected-answer" role="tabpanel" aria-labelledby={`answer-tab-${q.id}`} className={cn('order-2 py-3 lg:min-h-0', goal === 'trade' ? 'lg:flex-1 lg:overflow-y-auto lg:pr-1' : 'lg:shrink lg:overflow-y-auto')} aria-live="polite">{panel}{goal === 'trade' && <div className="mt-3 space-y-3">{planBox}{decisionArea}</div>}</div>
-          {goal !== 'trade' && <div className="order-4 shrink-0 lg:mt-auto">{decisionArea}</div>}
+          <div ref={panelRef} id="selected-answer" role="tabpanel" aria-labelledby={`answer-tab-${q.id}`} className="order-2 py-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1" aria-live="polite">{panel}{goal === 'trade' ? <div className="mt-3 space-y-3">{planBox}{decisionArea}</div> : limitsNode && <div className="mt-3">{limitsNode}</div>}</div>
+          {goal !== 'trade' && <div className="order-4 shrink-0">{decisionArea}</div>}
         </section>
       </div>
       {goal === 'trade' && !resolved.barsLoading && <TradeComparison ctx={ctx} sector={peerSector} open={compareOpen} onOpenChange={setCompareOpen} />}

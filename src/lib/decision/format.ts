@@ -27,7 +27,8 @@ export function quoteAsOf(ts: number | null | undefined, now = Date.now()): stri
   const sameDay = et(ts, { dateStyle: 'short' }) === et(now, { dateStyle: 'short' });
   const [h, m] = et(ts, { hour: '2-digit', minute: '2-digit', hour12: false }).split(':').map(Number);
   const mins = (h % 24) * 60 + m;
-  if (mins === 0) return `as of ${et(ts, { month: 'short', day: 'numeric' })} (time not supplied)`;
+  // Midnight timestamps are date-only quotes: show the session date without a made-up time.
+  if (mins === 0) return `as of ${et(ts, { month: 'short', day: 'numeric' })} close`;
   if (sameDay && mins < 960) return `as of ${et(ts, { hour: 'numeric', minute: '2-digit' })} ET`;
   return `as of ${et(ts, { month: 'short', day: 'numeric' })} close`;
 }

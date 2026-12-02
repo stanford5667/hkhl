@@ -46,6 +46,13 @@ const TabLoader = () => (
   </div>
 );
 
+/** "SEMICONDUCTORS & RELATED DEVICES" → "Semiconductors" for the compact stock header. */
+function shortSector(sector?: string) {
+  if (!sector) return sector;
+  const first = sector.split(/\s+&\s+|,/)[0].trim();
+  return first === first.toUpperCase() ? first.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : first;
+}
+
 interface TickerDetails {
   ticker: string;
   name: string;
@@ -597,8 +604,8 @@ export default function PublicStockView() {
       hideTabs={isStock}
       headerMarket={isStock ? <MarketStrip sector={details?.sector} pro={stockLevel === 'pro'} /> : undefined}
       tabs={isStock ? stockTabs : assetTabs}
-      headerCenter={isStock ? <div className="flex w-max min-w-full items-center justify-end gap-2"><DecisionHeaderControls goal={stockGoal} onGoal={setStockGoal} holds={holdsStock} level={stockLevel} onLevel={setStockLevel} />{stockGoal === 'trade' && <Button variant="outline" size="sm" onClick={() => { setActiveTab('overview'); setTimeout(() => stockCommand('compare'), 150); }}>Compare</Button>}<StockCommandBar onGoal={setStockGoal} onLevel={setStockLevel} holds={holdsStock} onDecide={() => changeTab('overview')} /><NotificationBell /><div className="md:hidden"><MarketStrip sector={details?.sector} pro={stockLevel === 'pro'} /></div></div> : undefined}
-      onBack={() => navigate(-1)}
+      headerCenter={isStock ? <div className="flex w-max min-w-full items-center justify-end gap-1"><DecisionHeaderControls goal={stockGoal} onGoal={setStockGoal} holds={holdsStock} level={stockLevel} onLevel={setStockLevel} /><StockCommandBar onGoal={setStockGoal} onLevel={setStockLevel} holds={holdsStock} onDecide={() => changeTab('overview')} /><NotificationBell /><div className="md:hidden"><MarketStrip sector={details?.sector} pro={stockLevel === 'pro'} /></div></div> : undefined}
+      onBack={isStock ? undefined : () => navigate(-1)}
       quoteSource={isStock ? `Polygon.io · ${quoteAsOf(quote?.timestamp)}` : undefined}
       price={quote?.price}
       change={quote?.change}
@@ -606,7 +613,7 @@ export default function PublicStockView() {
       onWatch={isStock ? undefined : () => { void watch.toggle(); }}
       isWatching={watch.watching}
       onAddToPortfolio={isStock ? undefined : handleAddToPortfolio}
-      sector={details?.sector}
+      sector={isStock ? shortSector(details?.sector) : details?.sector}
     >
       {isStock ? renderTabContent('overview') : renderTabContent()}
       {watch.dialog}

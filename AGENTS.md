@@ -39,5 +39,7 @@
 - Stock section tabs (Chart, Financials, News, Filings, Backtest, Trading Lab) render inside the Decide left card and mirror `?tab=`, so answers stay visible while reading evidence.
 - The Decide right card uses `CompactAnswer` (question, one sentence, meaning, plain source + Check the math); detail tiles stay behind "Show details" to keep decisions above the fold.
 - Chart drops bars via `filterBadBars` (local 21-bar median range) and reports the count in the caption/sources; bad ticks must never stretch the axis.
+- Non-trade goals show `LimitsBox` (Own/Learn limits, Hold position) from pure `limitsBox.ts`, using the same inputs as the swings/fit/size/sell answers, so the right card has no empty band and every rule links to an existing audit.
+- Floating help/chat/dev buttons are hidden on stock routes so nothing covers the decision controls.
 - Stock Overview is the only content for stock routes; StockDetailLayout hides its page-level tabs for stocks.
 - Stock keyboard commands own Cmd/Ctrl+K on stock routes so the global search does not open over the stock command dialog.
