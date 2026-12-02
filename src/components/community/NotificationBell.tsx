@@ -114,7 +114,7 @@ export function NotificationBell() {
               >
                 <p className="text-sm font-medium">{n.title}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">{n.message}</p>
-                {n.type === 'price_alert' && n.metadata?.audit && <Button variant="link" className="h-auto p-0 text-xs" onClick={() => { if (!n.metadata?.audit) return; setOpen(false); setAudit({ ticker: n.metadata.ticker ?? 'ALERT', audit: n.metadata.audit }); }}>Check the math ▸</Button>}
+                {(n.type === 'price_alert' || n.type === 'rule_monitor') && n.metadata?.audit && <Button variant="link" className="h-auto p-0 text-xs" onClick={() => { if (!n.metadata?.audit) return; setOpen(false); setAudit({ ticker: n.metadata.ticker ?? 'ALERT', audit: n.metadata.audit }); }}>Check the math ▸</Button>}
                 <p className="text-xs text-muted-foreground mt-1">
                   {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
                 </p>

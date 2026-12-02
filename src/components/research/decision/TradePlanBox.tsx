@@ -11,12 +11,10 @@ import { pct, usd } from '@/lib/decision/format';
 import { toast } from 'sonner';
 import type { ReactNode } from 'react';
 const NA = '— · Not available yet';
-export function TradePlanBox({ plan: p, rules, account, level, trend, earnings, onChange, onReset, onRules, onAccount, onAudit, saving, error, children }: {
+export function TradePlanBox({ plan: p, rules, account, level, trend, earnings, onChange, onReset, onEditRules, onAccount, onAudit, saving, error, children }: {
   plan: TradePlanResult; rules: TradeRules; account: number | null; level: ExperienceLevel; trend: QuestionView; earnings: string | null;
-  onChange: (p: TradePrices) => void; onReset: () => void; onRules: (r: TradeRules) => Promise<void>; onAccount: () => void; onAudit: () => void; saving: boolean; error: boolean; children?: ReactNode;
+  onChange: (p: TradePrices) => void; onReset: () => void; onEditRules: () => void; onAccount: () => void; onAudit: () => void; saving: boolean; error: boolean; children?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false), [draft, setDraft] = useState(rules), [busy, setBusy] = useState(false);
-  useEffect(() => { const handler = (e: Event) => { if ((e as CustomEvent).detail === 'rules') { setDraft(rules); setOpen(true); } }; window.addEventListener('stock-command', handler); return () => window.removeEventListener('stock-command', handler); }, [rules]);
   const [prices, setPrices] = useState({ entry: '', stop: '', target: '' });
   useEffect(() => { if (p.prices) setPrices({ entry: p.prices.entry.toFixed(2), stop: p.prices.stop.toFixed(2), target: p.prices.target.toFixed(2) }); }, [p.prices?.entry, p.prices?.stop, p.prices?.target]);
   const words = (plain: string, pro: string) => L({ level }, plain, pro);
@@ -27,9 +25,8 @@ export function TradePlanBox({ plan: p, rules, account, level, trend, earnings, 
     if (Object.values(next).every(v => v !== '') && validPrices(parsed)) onChange(parsed);
   };
   const invalid = !validPrices({ entry: Number(prices.entry), stop: Number(prices.stop), target: Number(prices.target) });
-  const saveRules = async () => { if (!validRules(draft)) return; setBusy(true); try { await onRules(draft); setOpen(false); toast.success('Rules saved.'); } catch { toast.error('Rules could not be saved.'); } finally { setBusy(false); } };
   return <section aria-label="Your plan" className="space-y-3 border-t border-border py-4 text-xs">
-    <div className="flex items-center justify-between gap-2"><h3 className="text-base font-semibold">{words('Your plan', 'Trade plan')}</h3><Button variant="link" className="h-auto p-0 text-xs" onClick={() => { setDraft(rules); setOpen(true); }}>Edit rules</Button></div>
+    <div className="flex items-center justify-between gap-2"><h3 className="text-base font-semibold">{words('Your plan', 'Trade plan')}</h3><Button variant="link" className="h-auto p-0 text-xs" onClick={onEditRules}>Edit rules</Button></div>
     <p className="text-muted-foreground">From your settings: account {account ? usd(account) : '—'} · {rules.riskPct}% loss limit{!rules.updatedAt ? ' (default)' : ''}</p>
     {error && <p role="alert" className="text-destructive">Your saved plan couldn't load. Reload to try again.</p>}
     {!p.prices ? <p>{NA}</p> : <>
@@ -49,18 +46,11 @@ export function TradePlanBox({ plan: p, rules, account, level, trend, earnings, 
       </div>
     </>}
     {!account && <Button variant="link" className="h-auto whitespace-normal p-0 text-left text-xs" onClick={onAccount}>Add your account size to see this as % of your account</Button>}
-    <div className="space-y-2"><h4 className="font-semibold">Your rules</h4>{check.rows.map(r => <p key={r.label}><strong>{r.status === 'Pass' ? '✓ Pass' : r.status === 'Capped' ? '! Capped' : r.status === 'Fails' ? '✕ Fails' : '—'}</strong> · {r.text}</p>)}</div>
     {children}
     <p className="text-muted-foreground">Sell date skips weekends; a US market holiday calendar is not available yet. Sell-if prices do not guarantee a fill.</p>
     <div className="flex flex-wrap items-center justify-between gap-2"><Button variant="link" className="h-auto p-0 text-xs" disabled={!p.suggested} onClick={onReset}>Reset to suggested plan</Button><Button variant="outline" size="sm" className="text-xs" onClick={onAudit}>Check the math ▸</Button></div>
     <p className="text-muted-foreground">Calculated · Polygon.io daily bars + Your settings · through {p.audit.steps.find(s => s.label === 'Latest close')?.asOf ?? '—'} · {saving ? 'Saving…' : 'Changes save when signed in'}</p>
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogTitle>Your trade rules</DialogTitle><DialogDescription>Limits for this account. Holding days skip weekends.</DialogDescription>
-      {([['riskPct', 'Loss limit (%)'], ['maxPositionPct', 'Maximum position (%)'], ['holdDays', 'Hold days (trading days)']] as const).map(([key, label]) => <label key={key} className="space-y-2 text-sm">{label}<Input aria-label={label} type="number" min="1" max={key === 'holdDays' ? 252 : 100} step={key === 'holdDays' ? 1 : 0.1} value={draft[key]} onChange={e => setDraft(d => ({ ...d, [key]: Number(e.target.value) }))} /></label>)}
-      <label className="flex items-center justify-between gap-3 text-sm">Buy only when the price is rising<Switch checked={draft.withTrend} onCheckedChange={v => setDraft(d => ({ ...d, withTrend: v }))} /></label>
-      <label className="flex items-center justify-between gap-3 text-sm">No earnings report while holding<Switch checked={draft.noEarnings} onCheckedChange={v => setDraft(d => ({ ...d, noEarnings: v }))} /></label>
-      {!validRules(draft) && <p role="alert" className="text-sm text-destructive">Percentages must be above 0 and at most 100; hold days must be 1–252 whole days.</p>}
-      <Button variant="outline" disabled={busy || !validRules(draft)} onClick={saveRules}>{busy ? 'Saving…' : 'Save rules'}</Button>
-    </DialogContent></Dialog>
+
   </section>;
 }
 function Stat({ label, value, secondary }: { label: string; value: string; secondary?: string }) { return <div className="min-w-0 space-y-1"><p className="font-medium">{label}</p><p className="break-words font-mono text-sm">{value}</p>{secondary && <p className="text-muted-foreground">{secondary}</p>}</div>; }

@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
+import { monitorHits } from "../_shared/rulesMonitor.ts";
 import {
   alertTrigger,
   type AlertBar,
@@ -200,9 +201,49 @@ Deno.serve(async (req) => {
         trendCheck: alertTrigger("trend_up", null, bars),
       });
     }
+    // Rule monitors: drawdown brake, weekly loss, rebalance band, trade time limit.
+    const monitors: unknown[] = [];
+    let ruleUsers: string[] = [];
+    { let rq = admin.from("investor_rules").select("user_id").eq("kind", "monitor").eq("enabled", true);
+      if (callerId) rq = rq.eq("user_id", callerId);
+      const { data: ru, error: re } = await rq; if (re) throw re;
+      ruleUsers = [...new Set((ru ?? []).map((r) => r.user_id as string))].slice(0, 200); }
+    for (const uid of ruleUsers) {
+      const [{ data: rules }, { data: pref }, { data: comps }, { data: synced }, { data: trades }] = await Promise.all([
+        admin.from("investor_rules").select("rule_key, enabled, threshold").eq("user_id", uid),
+        admin.from("user_page_preferences").select("trading_part_pct, cash_usd").eq("user_id", uid).maybeSingle(),
+        admin.from("companies").select("ticker_symbol, shares_owned, company_type").eq("user_id", uid).eq("company_type", "portfolio"),
+        admin.from("synced_positions").select("symbol, quantity").eq("user_id", uid),
+        admin.from("trade_journal").select("id, ticker, entry, shares, opened_at, exit_price, exited_at").eq("user_id", uid),
+      ]);
+      const val = (k: string) => { const r = (rules ?? []).find((x) => x.rule_key === k && x.enabled); return r ? Number((r.threshold as { value?: number })?.value ?? NaN) : null; };
+      const shares = new Map<string, number>();
+      for (const c of comps ?? []) if (c.ticker_symbol && Number(c.shares_owned) > 0) shares.set(String(c.ticker_symbol).toUpperCase(), (shares.get(String(c.ticker_symbol).toUpperCase()) ?? 0) + Number(c.shares_owned));
+      for (const p of synced ?? []) if (Number(p.quantity) > 0) shares.set(p.symbol.toUpperCase(), (shares.get(p.symbol.toUpperCase()) ?? 0) + Number(p.quantity));
+      const holdings = [];
+      for (const [t, n] of [...shares].slice(0, 30)) {
+        const { data: b } = await admin.from("market_daily_bars").select("bar_date, close").eq("ticker", t).lte("bar_date", date).order("bar_date", { ascending: false }).limit(260);
+        holdings.push({ ticker: t, shares: n, closes: (b ?? []).map((x) => ({ date: x.bar_date as string, close: Number(x.close) })).reverse() });
+      }
+      const hits = monitorHits(holdings, (trades ?? []).map((t) => ({ ...t, entry: Number(t.entry), shares: Number(t.shares), exit_price: t.exit_price == null ? null : Number(t.exit_price) })),
+        { drawdown_brake: val("drawdown_brake"), weekly_loss: val("weekly_loss"), rebalance_band: val("rebalance_band"), time_limit: val("time_limit"), tradingPct: Number(pref?.trading_part_pct ?? 20), cash: Number(pref?.cash_usd ?? 0) }, new Date(date + "T21:00:00Z"));
+      let created = 0;
+      for (const h of hits) {
+        if (dryRun) continue;
+        const { data: seen } = await admin.from("user_notifications").select("id").eq("user_id", uid).eq("dedupe_key", h.dedupe).maybeSingle();
+        if (seen) continue;
+        const audit = { result: h.message, rule: h.title, method: "Daily rules monitor on Polygon.io daily closes and your journal", verify: "Repeat each step with a calculator.", methodVersion: "v1.0", computedAt: new Date().toISOString(),
+          steps: h.steps.map((s) => ({ ...s, kind: "calculated", source: "Your rules + Polygon.io daily closes + your journal", asOf: date })) };
+        const { error: ne } = await admin.from("user_notifications").insert({ user_id: uid, type: "rule_monitor", title: h.title, message: h.message, dedupe_key: h.dedupe, metadata: { rule: h.key, audit } });
+        if (ne && ne.code !== "23505") throw ne;
+        if (!ne) created++;
+      }
+      monitors.push({ user: callerId ? uid : undefined, hits: hits.map((h) => h.key), created });
+    }
     return reply({
       dryRun,
       triggered,
+      monitors,
       results,
       email: "Skipped: no registered price-alert email template",
     });

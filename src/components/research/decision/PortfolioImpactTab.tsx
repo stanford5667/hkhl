@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useImpactData } from '@/hooks/useStockResearchTabs';
 import { DEFAULT_LIMITS } from '@/lib/evaluation/types';
+import { SplitBar } from './RulesBox';
 import { groupShare, portfolioValues, reportCard, riskStats } from '@/lib/decision/portfolioImpact';
 import type { FitResult } from '@/lib/evaluation/portfolioFit';
 import type { Audit, AuditStep } from '@/lib/decision/provenance';
@@ -16,7 +17,7 @@ const pct = (v: number | null | undefined, d = 1) => (v == null || !Number.isFin
 const num = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2));
 type Result = 'Pass' | 'Fails' | 'Info' | '—';
 
-export function PortfolioImpactTab({ ticker, sector, addValue, addLabel, fit, onAuth }: { ticker: string; sector: string | null; addValue: number | null; addLabel: string; fit: FitResult | null; onAuth: () => void }) {
+export function PortfolioImpactTab({ ticker, sector, addValue, addLabel, fit, onAuth, limits = DEFAULT_LIMITS, split }: { limits?: { sector: number; industry: number; single: number }; split?: { account: number | null; tradingPct: number }; ticker: string; sector: string | null; addValue: number | null; addLabel: string; fit: FitResult | null; onAuth: () => void }) {
   const { user } = useAuth();
   const q = useImpactData(ticker, !!user);
   const [audit, setAudit] = useState<{ title: string; audit: Audit } | null>(null);
@@ -40,9 +41,9 @@ export function PortfolioImpactTab({ ticker, sector, addValue, addLabel, fit, on
     const mk = (title: string, result: string, rule: string, steps: AuditStep[]): Audit => ({ result, rule, method: rule, verify: 'Multiply each holding’s shares by its close, add them up, and redo the formula.', methodVersion: 'impact-v1', computedAt: asOf, steps: [...base, ...steps] });
     const res = (after: number | null, limit: number): Result => (after == null ? '—' : after <= limit ? 'Pass' : 'Fails');
     const rows = [
-      { label: `Sector share (${cand.sector ?? '—'})`, now: pct(sec.now), after: pct(sec.after), limit: pct(DEFAULT_LIMITS.sector, 0), result: res(sec.after, DEFAULT_LIMITS.sector),
+      { label: `Sector share (${cand.sector ?? '—'})`, now: pct(sec.now), after: pct(sec.after), limit: pct(limits.sector, 0), result: res(sec.after, limits.sector),
         audit: mk('Sector share', pct(sec.after), 'Value in the same sector ÷ total value, after adding', [step('Portfolio value now', usd(sec.total)), step('Sector share after', pct(sec.after), '(sector value + amount) ÷ (total + amount)')]) },
-      { label: 'Industry share (SEC industry)', now: pct(ind.now), after: pct(ind.after), limit: pct(DEFAULT_LIMITS.industry, 0), result: res(ind.after, DEFAULT_LIMITS.industry),
+      { label: 'Industry share (SEC industry)', now: pct(ind.now), after: pct(ind.after), limit: pct(limits.industry, 0), result: res(ind.after, limits.industry),
         audit: mk('Industry share', pct(ind.after), 'Value in the same SEC industry ÷ total value, after adding', [step('Industry', cand.industry ?? '—', undefined, 'provider'), step('Industry share after', pct(ind.after), '(industry value + amount) ÷ (total + amount)')]) },
       { label: 'Closest match', now: closest ? `${closest.ticker} ${num(closest.correlation)}` : '—', after: '—', limit: '—', result: (closest ? 'Info' : '—') as Result,
         audit: mk('Closest match', closest ? `${closest.ticker} ${num(closest.correlation)}` : '—', 'Highest 1-year daily-return correlation between this stock and a holding', (fit?.topCorrelations ?? []).map(c => step(`Correlation with ${c.ticker}`, num(c.correlation), 'Pearson correlation of daily returns, 1 year'))) },
@@ -61,7 +62,7 @@ export function PortfolioImpactTab({ ticker, sector, addValue, addLabel, fit, on
     const bars = [...bySector.entries()].map(([s, v]) => ({ s, w: total ? v / total : 0 })).sort((a, b) => b.w - a.w);
     const card = reportCard(before, spy, riskFree ?? []);
     return { rows, bars, card, rfMissing: !riskFree?.length, days: rb.days };
-  }, [q.data, q.holdings, addValue, ticker, sector, fit, addLabel]);
+  }, [q.data, q.holdings, addValue, ticker, sector, fit, addLabel, limits]);
 
   if (!user) return <div className="space-y-2 p-2"><p className="text-sm">Sign in and add your holdings to see what adding {ticker} does to your portfolio.</p><Button size="sm" variant="outline" onClick={onAuth}>Sign in</Button></div>;
   if (q.holdingsLoading || q.isLoading) return <div className="space-y-2 p-1" aria-busy="true"><Skeleton className="h-8" /><Skeleton className="h-40" /></div>;
@@ -69,7 +70,7 @@ export function PortfolioImpactTab({ ticker, sector, addValue, addLabel, fit, on
   if (q.error || !view) return <p className="p-2 text-sm text-muted-foreground">— · Not available yet. {addValue == null ? 'Set an amount or trade plan first.' : 'Price history could not be loaded.'}</p>;
   return (
     <div className="space-y-4 p-1">
-      <div><h2 className="text-base font-semibold">What adding {ticker} does to your portfolio</h2><p className="text-xs text-muted-foreground">Adding {usd(addValue)} ({addLabel}) · default limits: 10% one stock, 25% sector, 15% industry</p></div>
+      <div><h2 className="text-base font-semibold">What adding {ticker} does to your portfolio</h2><p className="text-xs text-muted-foreground">Adding {usd(addValue)} ({addLabel}) · your limits: {Math.round(limits.single * 100)}% one stock, {Math.round(limits.sector * 100)}% sector, {Math.round(limits.industry * 100)}% industry</p>{split && <SplitBar className="mt-2" account={split.account} tradingPct={split.tradingPct} />}</div>
       <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm">
         <thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th className="py-2 pr-2 font-medium">Measure</th><th className="py-2 pr-2 font-medium">Now</th><th className="py-2 pr-2 font-medium">After</th><th className="py-2 pr-2 font-medium">Your limit</th><th className="py-2 font-medium">Result</th></tr></thead>
         <tbody>{view.rows.map(r => (
@@ -85,11 +86,11 @@ export function PortfolioImpactTab({ ticker, sector, addValue, addLabel, fit, on
         {view.bars.map(b => (
           <div key={b.s} className="flex items-center gap-2 text-xs">
             <span className="w-36 truncate" title={b.s}>{b.s}</span>
-            <div className="relative h-3 flex-1 rounded bg-secondary/50"><div className={cn('h-3 rounded', b.w > DEFAULT_LIMITS.sector ? 'bg-destructive/70' : 'bg-cta/70')} style={{ width: `${b.w * 100}%` }} />
-              <div className="absolute inset-y-[-2px] w-px bg-foreground" style={{ left: `${DEFAULT_LIMITS.sector * 100}%` }} aria-hidden="true" /></div>
-            <span className="w-32 shrink-0 whitespace-nowrap text-right tabular-nums">{pct(b.w)}{b.w > DEFAULT_LIMITS.sector ? ' · over 25%' : ''}</span>
+            <div className="relative h-3 flex-1 rounded bg-secondary/50"><div className={cn('h-3 rounded', b.w > limits.sector ? 'bg-destructive/70' : 'bg-cta/70')} style={{ width: `${b.w * 100}%` }} />
+              <div className="absolute inset-y-[-2px] w-px bg-foreground" style={{ left: `${limits.sector * 100}%` }} aria-hidden="true" /></div>
+            <span className="w-32 shrink-0 whitespace-nowrap text-right tabular-nums">{pct(b.w)}{b.w > limits.sector ? ` · over ${Math.round(limits.sector * 100)}%` : ''}</span>
           </div>))}
-        <p className="text-xs text-muted-foreground">Black line = 25% sector limit.</p>
+        <p className="text-xs text-muted-foreground">Black line = your {Math.round(limits.sector * 100)}% sector limit.</p>
       </section>
       <section className={cn(TILE, 'space-y-2')}>
         <h3 className="text-sm font-semibold">Portfolio report card · last 3 years <span className="font-normal text-muted-foreground">· A report, not a rule</span></h3>

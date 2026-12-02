@@ -20,12 +20,12 @@ export function tradingExitDate(start: string, days: number, holidays: string[] 
 }
 export interface TradePlanResult {
   prices: TradePrices | null; suggested: TradePrices | null; atr: number | null; floor: number | null;
-  shares: number | null; riskShares: number | null; positionShares: number | null; limiting: 'position' | 'loss' | null;
+  shares: number | null; riskShares: number | null; positionShares: number | null; limiting: 'position' | 'loss' | 'rules' | null; rulesNote?: string;
   loss: number | null; gain: number | null; cost: number | null; lossPct: number | null; gainPct: number | null;
   stopPct: number | null; targetPct: number | null; rewardRisk: number | null; exitDate: string;
   audit: Audit;
 }
-export function buildTradePlan(bars: PriceBar[], account: number | null, rules: TradeRules, edited: TradePrices | null = null, computedAt = new Date().toISOString(), settingsAt?: string | null, planAt?: string | null): TradePlanResult {
+export function buildTradePlan(bars: PriceBar[], account: number | null, rules: TradeRules, edited: TradePrices | null = null, computedAt = new Date().toISOString(), settingsAt?: string | null, planAt?: string | null, override?: { shares: number; by: string; steps: AuditStep[] }): TradePlanResult {
   const last = bars[bars.length - 1], asOf = last?.date;
   const steps: AuditStep[] = [];
   const add = (label: string, value: unknown, formula?: string, kind: AuditStep['kind'] = 'calculated', source = 'Polygon.io daily bars + Your settings', time: string | null | undefined = asOf) => steps.push({ label, value: value == null ? '—' : String(value), formula, kind, source, asOf: time ?? undefined });
@@ -73,11 +73,12 @@ export function buildTradePlan(bars: PriceBar[], account: number | null, rules: 
   add('Gain (% of stock price)', targetPct, `(${prices?.target ?? '—'} ÷ ${prices?.entry ?? '—'} − 1) × 100`);
   const riskShares = maxLoss != null && perShare != null ? Math.floor(maxLoss / perShare) : null;
   const positionShares = account && prices ? Math.floor(account * rules.maxPositionPct / 100 / prices.entry) : null;
-  const shares = riskShares != null && positionShares != null ? Math.min(riskShares, positionShares) : null;
-  const limiting = shares == null ? null : positionShares != null && riskShares != null && positionShares < riskShares ? 'position' : 'loss';
+  const shares = override ? override.shares : riskShares != null && positionShares != null ? Math.min(riskShares, positionShares) : null;
+  const limiting = override ? 'rules' as const : shares == null ? null : positionShares != null && riskShares != null && positionShares < riskShares ? 'position' : 'loss';
+  if (override) { for (const st of override.steps) steps.push(st); }
   add('Shares by loss limit', riskShares, `floor(${maxLoss ?? '—'} ÷ (${prices?.entry ?? '—'} − ${prices?.stop ?? '—'}))`);
   add('Shares by position limit', positionShares, `floor(${account ?? '—'} × ${rules.maxPositionPct} ÷ 100 ÷ ${prices?.entry ?? '—'})`);
-  add('Shares you can buy', shares, `min(${riskShares ?? '—'}, ${positionShares ?? '—'}); decided by ${limiting ?? '—'} limit`);
+  add('Shares you can buy', shares, override ? `Most shares keeping every enabled rule; ${override.by}` : `min(${riskShares ?? '—'}, ${positionShares ?? '—'}); decided by ${limiting ?? '—'} limit`);
   const loss = shares != null && perShare != null ? shares * perShare : null, gain = shares != null && prices ? shares * (prices.target - prices.entry) : null, cost = shares != null && prices ? shares * prices.entry : null;
   const lossPct = loss != null && account ? loss / account * 100 : null, gainPct = gain != null && account ? gain / account * 100 : null;
   const rewardRisk = prices && perShare ? (prices.target - prices.entry) / perShare : null;
@@ -91,5 +92,5 @@ export function buildTradePlan(bars: PriceBar[], account: number | null, rules: 
   add('Entry date', computedAt.slice(0, 10), 'Today, not the last close date', 'calculated', 'Calculation time', computedAt);
   add('Planned sell date', exitDate, `Add ${rules.holdDays} weekdays after entry date; skip weekends. Market holiday calendar not supplied.`, 'calculated', 'Your settings + weekday calendar', computedAt);
   const audit: Audit = { result: lossPct == null ? stopPct == null ? '—' : `${tradePercent(stopPct)} of stock price` : `${tradePercent(-lossPct)} of account`, rule: 'Use the smaller whole-share count from the loss and position limits.', method: 'Average 14 daily true ranges, use a 1.3× move sell-if rounded down to ten cents, and use the six-month high or a two-to-one fallback. Shares are rounded down. Losses exclude fees, gaps and slippage: execution at the sell-if price is not guaranteed. Display percentages to one decimal; dollars to cents or whole dollars.', verify: 'Download the daily high, low and close values. Repeat each formula above and compare your saved prices and rules.', methodVersion: TRADE_PLAN_VERSION, computedAt, steps, rows: [...steps.map(s => ({ label: s.label, value: s.value, formula: s.formula ?? '', kind: s.kind, source: s.source, asOf: s.asOf ?? '' })), ...bars.map(b => ({ date: b.date, close: b.close, high: b.high ?? '', low: b.low ?? '' }))] };
-  return { prices, suggested, atr, floor, shares, riskShares, positionShares, limiting, loss, gain, cost, lossPct, gainPct, stopPct, targetPct, rewardRisk, exitDate, audit };
+  return { rulesNote: override?.by, prices, suggested, atr, floor, shares, riskShares, positionShares, limiting, loss, gain, cost, lossPct, gainPct, stopPct, targetPct, rewardRisk, exitDate, audit };
 }

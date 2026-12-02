@@ -3110,6 +3110,40 @@ export type Database = {
         }
         Relationships: []
       }
+      investor_rules: {
+        Row: {
+          enabled: boolean
+          id: string
+          kind: string
+          rule_key: string
+          scope: string
+          threshold: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          id?: string
+          kind: string
+          rule_key: string
+          scope: string
+          threshold?: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          enabled?: boolean
+          id?: string
+          kind?: string
+          rule_key?: string
+          scope?: string
+          threshold?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       kol_accounts: {
         Row: {
           accuracy_score: number | null
@@ -7526,6 +7560,7 @@ export type Database = {
       user_notifications: {
         Row: {
           created_at: string
+          dedupe_key: string | null
           id: string
           is_read: boolean
           message: string
@@ -7537,6 +7572,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          dedupe_key?: string | null
           id?: string
           is_read?: boolean
           message: string
@@ -7547,6 +7583,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          dedupe_key?: string | null
           id?: string
           is_read?: boolean
           message?: string
@@ -7560,44 +7597,53 @@ export type Database = {
       user_page_preferences: {
         Row: {
           account_size_usd: number | null
+          cash_usd: number | null
           drop_limit_pct: number | null
           hold_days: number | null
           max_position_pct: number | null
           risk_per_trade_pct: number | null
           rule_no_earnings_in_hold: boolean | null
           rule_with_trend: boolean | null
+          rules_preset: string | null
           setup_amount_usd: number | null
           stock_goal: string | null
           trade_rules_updated_at: string | null
+          trading_part_pct: number
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           account_size_usd?: number | null
+          cash_usd?: number | null
           drop_limit_pct?: number | null
           hold_days?: number | null
           max_position_pct?: number | null
           risk_per_trade_pct?: number | null
           rule_no_earnings_in_hold?: boolean | null
           rule_with_trend?: boolean | null
+          rules_preset?: string | null
           setup_amount_usd?: number | null
           stock_goal?: string | null
           trade_rules_updated_at?: string | null
+          trading_part_pct?: number
           updated_at?: string
           user_id: string
         }
         Update: {
           account_size_usd?: number | null
+          cash_usd?: number | null
           drop_limit_pct?: number | null
           hold_days?: number | null
           max_position_pct?: number | null
           risk_per_trade_pct?: number | null
           rule_no_earnings_in_hold?: boolean | null
           rule_with_trend?: boolean | null
+          rules_preset?: string | null
           setup_amount_usd?: number | null
           stock_goal?: string | null
           trade_rules_updated_at?: string | null
+          trading_part_pct?: number
           updated_at?: string
           user_id?: string
         }

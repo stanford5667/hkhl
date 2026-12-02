@@ -57,6 +57,13 @@
       "when": 1796232290662,
       "tag": "0007_create_stock_themes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796233925954,
+      "tag": "0008_investor_rules",
+      "breakpoints": true
     }
   ]
 }
