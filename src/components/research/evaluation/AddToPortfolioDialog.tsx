@@ -12,8 +12,8 @@ import { EMPTY_THESIS, ThesisFields, isThesisEmpty, type ThesisDraft } from './T
 
 export interface PortfolioDetails { name?: string; industry?: string; primaryExchange?: string; homepageUrl?: string; description?: string }
 
-export function AddToPortfolioDialog({ open, onOpenChange, ticker, price, details }: {
-  open: boolean; onOpenChange: (o: boolean) => void; ticker: string; price: number | null | undefined; details?: PortfolioDetails | null;
+export function AddToPortfolioDialog({ open, onOpenChange, ticker, price, details, stayOnStock = false }: {
+  open: boolean; onOpenChange: (o: boolean) => void; ticker: string; price: number | null | undefined; details?: PortfolioDetails | null; stayOnStock?: boolean;
 }) {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -48,7 +48,7 @@ export function AddToPortfolioDialog({ open, onOpenChange, ticker, price, detail
       qc.invalidateQueries({ queryKey: ['ticker-thesis'] });
       toast.success(`${ticker} added to portfolio`);
       onOpenChange(false);
-      navigate(`/portfolio/${company.id}`);
+      if (!stayOnStock) navigate(`/portfolio/${company.id}`);
     } catch (e) {
       console.error(e);
       toast.error('Failed to add to portfolio');

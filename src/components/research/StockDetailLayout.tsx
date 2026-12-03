@@ -46,6 +46,7 @@ interface StockDetailLayoutProps {
   hideTabs?: boolean;
   /** Market context chips shown right after the price. */
   headerMarket?: ReactNode;
+  headerActions?: ReactNode;
 }
 
 export function StockDetailLayout({
@@ -63,7 +64,7 @@ export function StockDetailLayout({
   isWatching,
   onAddToPortfolio,
   sector,
-  headerCenter, quoteSource, hideTabs, headerMarket,
+  headerCenter, quoteSource, hideTabs, headerMarket, headerActions,
 }: StockDetailLayoutProps) {
   const isPositive = (changePercent ?? change ?? 0) >= 0;
   const btn = 'inline-flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border px-2 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
@@ -97,6 +98,7 @@ export function StockDetailLayout({
               </div>
             )}
           {headerMarket && <div className="hidden min-w-0 overflow-x-auto scrollbar-hide md:block">{headerMarket}</div>}
+          {headerActions}
           {(onWatch || onAddToPortfolio) && <div className="grid w-[260px] grid-cols-2 gap-2">
             {onWatch && (
               <button type="button" onClick={onWatch} className={btn} aria-pressed={!!isWatching}>

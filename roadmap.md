@@ -1,4 +1,9 @@
 # Roadmap
+## My portfolio stock panel
+- [x] Combine holdings and open trades; audited values, weights, gains and 12-month correlations
+- [x] Header entry/command, portfolio sheet, rules, filters/sorts and existing add/import flows
+- [x] 150 related regression tests; signed-in INTC at 1440×900/390×844, combined row, filters/sorts, math/rules dialogs, command, add/import readback; reading preference unchanged and fixtures removed
+- [x] Missing start/cash-flow history leaves since-start return and matched S&P comparison unavailable; full suite retains 6 pre-existing failures and one empty test suite
 ## Rules engine & money split (phase B)
 - [x] investor_rules storage, presets, legacy seeding, cash balance and trading-part split
 - [x] Shared/long-term/trading rule catalog, solver with binding + "without" amount; 32 tests

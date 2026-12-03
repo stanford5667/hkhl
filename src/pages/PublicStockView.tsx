@@ -30,6 +30,7 @@ import { ALAOverviewTab } from '@/components/research';
 import { DecisionOverview } from '@/components/research/decision/DecisionOverview';
 import { StockCommandBar, stockCommand } from '@/components/research/decision/StockCommandBar';
 import { MarketStrip } from '@/components/research/decision/MarketStrip';
+import { MyPortfolioPanel } from '@/components/research/decision/MyPortfolioPanel';
 import { quoteAsOf } from '@/lib/decision/format';
 import { useExperienceLevel } from '@/hooks/useExperienceLevel';
 import { useStockGoal } from '@/hooks/useStockDecision';
@@ -600,6 +601,7 @@ export default function PublicStockView() {
       activeTab={activeTab}
       onTabChange={changeTab}
       hideTabs={isStock}
+      headerActions={isStock ? <MyPortfolioPanel ticker={ticker} /> : undefined}
       headerMarket={isStock ? <MarketStrip sector={details?.sector} pro={stockLevel === 'pro'} /> : undefined}
       tabs={isStock ? stockTabs : assetTabs}
       onBack={isStock ? undefined : () => navigate(-1)}

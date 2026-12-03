@@ -1061,7 +1061,7 @@
   }
 
   /* Radix dialogs / sheets: never wider than the viewport */
-  [role="dialog"] {
+  [role="dialog"]:not(.my-portfolio-sheet) {
     max-width: calc(100vw - 1.5rem) !important;
   }
 
@@ -1084,5 +1084,12 @@
   .recharts-wrapper,
   .recharts-surface {
     max-width: 100%;
+  }
+}
+
+@layer components {
+  /* Only dialogs opened from the portfolio sheet rise above its modal layer. */
+  body:has(.my-portfolio-sheet) [role="dialog"]:not(.my-portfolio-sheet) {
+    z-index: 10002;
   }
 }

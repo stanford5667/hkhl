@@ -31,13 +31,23 @@ export function useStockThemes(ticker: string, enabled = true) {
 }
 
 /** Holdings with sector + industry, plus up to 3 years of closes for holdings, the candidate and SPY. */
-export function useImpactData(ticker: string, enabled = true) {
+export function useImpactData(ticker: string, enabled = true, extraTickers: string[] = []) {
   const held = useSizedHoldings();
   const holdings = held.data?.holdings ?? [];
-  const tickers = [...new Set([ticker, 'SPY', ...holdings.map(h => h.ticker)])].sort();
-  const q = useQuery({ queryKey: ['impact-data', tickers.join(',')], enabled: enabled && holdings.length > 0, staleTime: 30 * 60e3, queryFn: async () => {
+  const tickers = [...new Set([ticker, 'SPY', ...holdings.map(h => h.ticker), ...extraTickers])].sort();
+  const q = useQuery({ queryKey: ['impact-data', tickers.join(',')], enabled: enabled && (holdings.length > 0 || extraTickers.length > 0), staleTime: 30 * 60e3, queryFn: async () => {
     const [{ data, error }, { data: inds }] = await Promise.all([
-      supabase.functions.invoke('ticker-returns-batch', { body: { tickers, years: 3, riskFree: true } }),
+      (async () => {
+        const series: Record<string, CloseBar[]> = {};
+        let riskFree: RatePoint[] | null = null;
+        for (let i = 0; i < tickers.length; i += 30) {
+          const result = await supabase.functions.invoke('ticker-returns-batch', { body: { tickers: tickers.slice(i, i + 30), years: 3, riskFree: i === 0 } });
+          if (result.error) throw result.error;
+          Object.assign(series, result.data?.series ?? {});
+          if (result.data?.riskFree) riskFree = result.data.riskFree;
+        }
+        return { data: { series, riskFree }, error: null };
+      })(),
       supabase.from('asset_universe').select('ticker, sector, industry').in('ticker', tickers),
     ]);
     if (error) throw error;
