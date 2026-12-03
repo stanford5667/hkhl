@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { useStockThemes, type StockTheme, type ThemesData } from '@/hooks/useStockResearchTabs';
 import { shortDate } from '@/lib/decision/format';
 import { CHIP, FOCUS, TILE } from './ui';
+import { useTabEvidence } from './TabTakeaways';
 
 const DIR = { tailwind: { label: 'Tailwind', tone: CHIP.good }, headwind: { label: 'Headwind', tone: CHIP.bad }, mixed: { label: 'Mixed', tone: CHIP.mixed } } as const;
 
@@ -30,22 +31,15 @@ function EvidenceList({ d }: { d: ThemesData }) {
     <li key={e.url}><a href={e.url} target="_blank" rel="noreferrer" className={cn('text-cta hover:underline', FOCUS)}>{e.source_type} · {shortDate(e.date)} · {e.title}</a></li>))}</ul>;
 }
 
-export function ThemesTab({ ticker, companion = false }: { ticker: string; companion?: boolean }) {
+export function ThemesTab({ ticker }: { ticker: string }) {
   const q = useStockThemes(ticker);
   const [how, setHow] = useState(false);
   const d = q.data;
+  const themes = [...(d?.themes ?? []), ...(d?.industryThemes ?? [])];
+  useTabEvidence('themes', themes.length ? [{ text: `${themes.filter(t => t.direction === 'headwind').length} headwinds, ${themes.filter(t => t.direction === 'tailwind').length} tailwinds, ${themes.filter(t => t.direction === 'mixed').length} mixed`, answers: ['catalyst', 'changed', 'growth', 'business'] }] : []);
   if (q.isLoading) return <div className="space-y-2 p-1" aria-busy="true"><p className="text-sm text-muted-foreground">Reading the latest filings and news (this can take up to a minute the first time)…</p><Skeleton className="h-24" /><Skeleton className="h-24" /></div>;
   if (q.error || !d) return <p className="p-2 text-sm text-muted-foreground">— · Themes not available yet.</p>;
   const has = (d.themes?.length ?? 0) + (d.industryThemes?.length ?? 0) > 0;
-  if (companion) return <div className="space-y-4">
-    <p className="text-xs text-muted-foreground">AI-summarised · {d.generatedAt ? `Updated ${shortDate(d.generatedAt.slice(0, 10))}` : 'Update date not recorded'}</p>
-    {has ? [...(d.themes ?? []), ...(d.industryThemes ?? [])].map(t => <div key={t.title} className="space-y-2 border-b border-border pb-3">
-      <h3 className="text-sm font-semibold">{t.title}</h3>
-      <p className="text-sm"><span className="font-medium">Watch for: </span>{t.watch_for}</p>
-      <span className={cn('inline-flex rounded border px-2 py-0.5 text-xs', DIR[t.direction].tone)}>{DIR[t.direction].label}</span>
-      <ul className="space-y-1 text-xs">{t.evidence.map(e => <li key={e.url}><a href={e.url} target="_blank" rel="noreferrer" className={cn('text-cta hover:underline', FOCUS)}>{e.source_type} · {shortDate(e.date)} · {e.title}</a></li>)}</ul>
-    </div>) : <><p className="text-sm text-muted-foreground">— · Not available yet{d.reason ? ` · ${d.reason}` : ''}</p><EvidenceList d={d} /></>}
-  </div>;
   return (
     <div className="space-y-3 p-1">
       <div>

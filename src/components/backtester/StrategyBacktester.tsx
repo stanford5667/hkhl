@@ -45,6 +45,7 @@ import { cn } from '@/lib/utils';
 import { parseDateOnly } from '@/lib/date';
 import type { AdvancedBacktestParams } from '@/lib/backtesting/types';
 import { DEFAULT_ADVANCED_PARAMS } from '@/lib/backtesting/types';
+import { useTabEvidence } from '@/components/research/decision/TabTakeaways';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -146,6 +147,7 @@ export function StrategyBacktester({ ticker, companyName, autoRunStrategy }: Str
   
   const [isRunning, setIsRunning] = useState(false);
   const [result, setResult] = useState<BacktestResult | null>(null);
+  useTabEvidence('backtest', result?.success && Number.isFinite(result.totalReturn) ? [{ text: `${result.strategy}: ${result.totalReturn.toFixed(2)}% return (${result.startDate} – ${result.endDate})`, answers: ['habit', 'swings', 'changed'] }] : []);
   const [error, setError] = useState<string | null>(null);
   
   const [selectedTrade, setSelectedTrade] = useState<Trade | null>(null);

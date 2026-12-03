@@ -12,6 +12,7 @@ import type { Audit, AuditStep } from '@/lib/decision/provenance';
 import { usd } from '@/lib/decision/format';
 import { MathDialog } from './MathDialog';
 import { FOCUS, TILE } from './ui';
+import { useTabEvidence } from './TabTakeaways';
 
 const pct = (v: number | null | undefined, d = 1) => (v == null || !Number.isFinite(v) ? '—' : `${v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(d)}%`);
 const num = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2));
@@ -63,6 +64,7 @@ export function PortfolioImpactTab({ ticker, sector, addValue, addLabel, fit, on
     const card = reportCard(before, spy, riskFree ?? []);
     return { rows, bars, card, rfMissing: !riskFree?.length, days: rb.days };
   }, [q.data, q.holdings, addValue, ticker, sector, fit, addLabel, limits]);
+  useTabEvidence('impact', view?.rows[0] && view.rows[0].now !== '—' && view.rows[0].after !== '—' ? [{ text: `${view.rows[0].label} would go from ${view.rows[0].now} to ${view.rows[0].after} (limit ${view.rows[0].limit})`, answers: ['fit', 'size', 'loss'] }] : []);
 
   if (!user) return <div className="space-y-2 p-2"><p className="text-sm">Sign in and add your holdings to see what adding {ticker} does to your portfolio.</p><Button size="sm" variant="outline" onClick={onAuth}>Sign in</Button></div>;
   if (q.holdingsLoading || q.isLoading) return <div className="space-y-2 p-1" aria-busy="true"><Skeleton className="h-8" /><Skeleton className="h-40" /></div>;

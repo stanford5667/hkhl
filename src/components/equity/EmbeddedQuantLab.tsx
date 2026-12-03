@@ -4,6 +4,7 @@
  */
 
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { useTabEvidence } from '@/components/research/decision/TabTakeaways';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -69,6 +70,8 @@ function EmbeddedQuantLabContent({
   const [selectedStudies, setSelectedStudies] = useState<string[]>([]);
   const [studyParams, setStudyParams] = useState<Record<string, Record<string, any>>>({});
   const [results, setResults] = useState<Record<string, any>>({});
+  const latestStudy = Object.entries(results).slice(-1)[0];
+  useTabEvidence('quant-lab', latestStudy && selectedTicker === initialTicker && Number.isFinite(latestStudy[1].barsAnalyzed) ? [{ text: `${STUDY_DEFINITIONS.find(s => s.id === latestStudy[0])?.name ?? latestStudy[0]} · ${latestStudy[1].barsAnalyzed} price bars analysed`, answers: ['setup', 'swings', 'changed'] }] : []);
   const [isRunning, setIsRunning] = useState(false);
   const [runningStudy, setRunningStudy] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<string | null>(null);

@@ -31,3 +31,8 @@
 - [x] Owner-only plan storage and saved-decision values
 - [x] Editable chart lines, plan box, rules dialog and audits
 - [x] Signed-in drag/edit/rules/save/reload, CSV and 1440px/390px verification; weekday fallback explicitly disclosed (holiday calendar unavailable)
+
+## Stock-tab correction
+- [x] Restore every goal’s full decision column on all evidence tabs
+- [x] Add cached-evidence takeaways and neutral tabs with non-status dots
+- [x] Verify Own/Trade/Learn in Standard on all eight tabs at 1440×900 and 390×844; light/dark screenshots, chip preservation, linked takeaways and no duplicated panels; 66 regression tests passed
