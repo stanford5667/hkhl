@@ -1,13 +1,13 @@
 import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
-import { AMOUNT_CHIPS, AMOUNT_MAX, DROP_CHIPS, GOALS, validAmount, type Goal } from '@/lib/decision/goals';
+import { AMOUNT_CHIPS, AMOUNT_MAX, DROP_CHIPS, validAmount, type Goal } from '@/lib/decision/goals';
 import { usd } from '@/lib/decision/format';
 import { FOCUS, PRIMARY, SELECTED, TILE, UNSELECTED, radioKeys, rove } from './ui';
 import { StepHeading } from './StepHeading';
 
-/** "Your setup": goal, amount and drop limit. Opened from the step list's Edit; not a gate. */
-export function SetupPanel({ ticker, goal, holds, amount, limit, accountSize, onGoal, onChange, onDone }: {
+/** "Your setup": amount and drop limit. Opened from the step list's Edit; not a gate. */
+export function SetupPanel({ amount, limit, accountSize, onChange, onDone }: {
   ticker: string; goal: Goal; holds: boolean; amount: number; limit: number; accountSize?: number | null;
   onGoal: (g: Goal) => void; onChange: (p: { amount?: number; limit?: number; accountSize?: number | null }) => void; onDone: () => void;
 }) {
@@ -23,22 +23,6 @@ export function SetupPanel({ ticker, goal, holds, amount, limit, accountSize, on
     <div className="flex h-full flex-col">
       <StepHeading id="setup-heading" crumb={['Decide', 'Your setup']} title="Your setup" autoFocus />
       <div className="mt-5 space-y-5">
-        <div>
-          <span id="goal-label" className="text-sm font-medium text-foreground">I'm deciding</span>
-          <div role="radiogroup" aria-labelledby="goal-label" onKeyDown={radioKeys} className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4">
-            {GOALS.map((g, i) => {
-              const off = g.id === 'hold' && !holds;
-              return (
-                <button key={g.id} type="button" role="radio" aria-checked={goal === g.id} tabIndex={rove(goal === g.id, i, true)} disabled={off}
-                  title={off ? `Add ${ticker} to your portfolio to review it` : undefined} onClick={() => onGoal(g.id)}
-                  className={cn('flex min-h-[64px] flex-col items-start justify-center rounded-xl px-3 py-2 text-left disabled:cursor-not-allowed disabled:opacity-50', FOCUS, goal === g.id ? SELECTED : UNSELECTED)}>
-                  <span className="text-sm font-semibold text-foreground">{g.label}</span>
-                  <span className="text-xs text-muted-foreground">{g.sub}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className={cn(TILE, 'p-4')}>
             <label htmlFor="setup-amount" className="text-sm font-medium text-foreground">Amount</label>
