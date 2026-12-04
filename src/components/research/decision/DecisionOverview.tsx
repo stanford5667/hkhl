@@ -288,14 +288,9 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
     onAccount={() => setEditing(true)} onAudit={() => { go('loss'); setAuditOpen(true); }} saving={storedPlan.saving} error={storedPlan.error}>{rulesBox('trade')}<TradeRecordBox ticker={ticker} withTrend={withTrend} pro={level === 'pro'} /></TradePlanBox> : null;
   return (
     <div ref={overviewRef} className="mx-auto max-w-[1200px] space-y-4">
-      {goal === 'hold' && since && (
-        <p className="rounded-xl border border-cta/40 bg-cta/10 px-4 py-2 text-sm text-foreground">
-          You bought {ticker} on {shortDate(since)}{holding?.costPerShare ? ` at ${usd(holding.costPerShare, 2)}` : ''}. Here's what to review.
-        </p>
-      )}
       <div className={cn("grid grid-cols-1 gap-4 lg:min-h-[600px] lg:grid-cols-12 lg:gap-6", goal === 'hold' && since ? 'lg:h-[calc(100dvh-236px)]' : 'lg:h-[calc(100dvh-176px)]')}>
         <TabEvidenceContext.Provider value={publishEvidence}>
-        <div className={cn(CARD, 'order-3 flex min-w-0 flex-col !p-3 md:!p-4 lg:order-1 lg:col-span-7 lg:min-h-0')}>
+        <div className={cn(CARD, 'order-1 flex min-w-0 flex-col !p-3 md:!p-4 lg:col-span-7 lg:min-h-0')}>
           <div role="tablist" aria-label="Stock sections" className="stock-section-tabs mb-2 flex shrink-0 gap-1 overflow-x-auto scrollbar-hide border-b border-border pb-2">
             {SECTION_TABS.map(t => <Button key={t.id} variant="ghost" type="button" role="tab" aria-selected={sec === t.id} onClick={() => { setAuditOpen(false); onSection(t.id); }}
               className={cn('stock-section-tab h-12 shrink-0 rounded-md border px-4 text-sm font-semibold lg:flex-1', STOCK_TAB_CLASS[t.id], FOCUS)}><span className="stock-tab-dot" aria-hidden="true" />{t.label}</Button>)}
@@ -318,8 +313,9 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
           </div>
         </div>
         </TabEvidenceContext.Provider>
-        <section className="contents lg:order-2 lg:col-span-5 lg:flex lg:min-h-0 lg:flex-col lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:p-4" aria-label="Stock answers and decision">
+        <section className="order-2 flex min-w-0 flex-col rounded-2xl border border-border bg-card p-3 md:p-4 lg:col-span-5 lg:min-h-0" aria-label="Stock answers and decision">
           <div className="order-1 shrink-0">
+            {goal === 'hold' && since && <p className="mb-3 rounded-xl border border-cta/40 bg-cta/10 px-3 py-2 text-sm text-foreground">You bought {ticker} on {shortDate(since)}{holding?.costPerShare ? ` at ${usd(holding.costPerShare, 2)}` : ''}. Here's what to review.</p>}
             <div className="mb-2 flex items-start justify-between gap-3"><h2 className="text-base font-semibold leading-snug text-foreground">{title}</h2><span className="shrink-0 text-xs text-muted-foreground">{reviewedCount(state, questions.map(q => q.id))} of {questions.length} seen</span></div>
             <TooltipProvider delayDuration={200}>
             <div role="tablist" aria-label="Decision answers" className="grid auto-cols-[minmax(92px,1fr)] grid-flow-col gap-1 overflow-x-auto snap-x snap-mandatory lg:auto-cols-fr"
