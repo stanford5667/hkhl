@@ -60,3 +60,7 @@
 ## My Research hidden
 - [x] Hide My Research from the sidebar and the phone bottom bar; the page itself stays
 - [x] Verify no button anywhere opens it, signed in at 1440px and 390px, and the page still opens by address
+## Themes Map removal
+- [x] Remove the Themes Map entry from the sidebar
+- [ ] Remove the page and its route, and clear every link that leads to it; saved theme data stays
+- [ ] Verify nothing links to it, the page no longer opens, and the rest of the app is unaffected

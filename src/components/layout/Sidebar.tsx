@@ -61,7 +61,6 @@ import {
   Users,
   CreditCard,
   Flame,
-  Globe,
 } from "lucide-react";
 
 interface NavItem {
@@ -152,12 +151,6 @@ export function Sidebar() {
         subtitle: "Strike & Strategy",
         href: "/options-analyzer", 
         icon: SlidersHorizontal,
-      },
-      { 
-        label: "Themes Map", 
-        subtitle: "Global Heat Map",
-        href: "/investment-heatmap", 
-        icon: Globe,
       },
       // { 
       //   label: "AI Assistant", 
