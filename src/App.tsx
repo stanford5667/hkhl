@@ -26,6 +26,7 @@ const Models = lazy(() => import('./pages/Models'));
 const NewModel = lazy(() => import('./pages/NewModel'));
 const ModelEditor = lazy(() => import('./pages/ModelEditor'));
 const Portfolio = lazy(() => import('./pages/Portfolio'));
+const MyPortfolio = lazy(() => import('./pages/MyPortfolio'));
 const DataRoom = lazy(() => import('./pages/DataRoom'));
 const CompanyDetail = lazy(() => import('./pages/CompanyDetail'));
 const Contacts = lazy(() => import('./pages/Contacts'));
@@ -194,11 +195,11 @@ const App = () => {
                               <Route path="/affiliate" element={<Affiliate />} />
                               <Route path="/investment-heatmap" element={<InvestmentHeatmap />} />
                               {/* Redirects from old routes */}
-                              <Route path="/portfolio" element={<Navigate to="/" replace />} />
+                              <Route path="/portfolio" element={<MyPortfolio />} />
                               <Route path="/companies" element={<Navigate to="/" replace />} />
                               <Route path="/companies/:id" element={<CompanyRedirect />} />
                               <Route path="/markets" element={<Navigate to="/" replace />} />
-                              <Route path="/holdings" element={<Navigate to="/" replace />} />
+                              <Route path="/holdings" element={<Navigate to="/portfolio" replace />} />
                               
                               <Route path="/stock-swipe" element={<StockDiscovery />} />
                               <Route path="/management-fee" element={<ManagementFee />} />

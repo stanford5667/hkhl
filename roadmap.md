@@ -1,4 +1,8 @@
 # Roadmap
+## Full portfolio view
+- [x] Make Open my portfolio and /portfolio open the full holdings, cash and rules view
+- [x] Reuse portfolio math and saved data; support empty, guest and mobile views without sideways scrolling
+- [x] Verify signed-in holding add/readback, saved cash after reload, rules/math, stock command, guest prompt, CSV entry and 320/390/768/1440 widths; 48 regression tests passed; test holding removed
 ## Stock header cleanup
 - [x] Remove the "My portfolio · N" header button and the "Polygon.io · as of …" line; portfolio stays reachable with Cmd/Ctrl+K
 - [x] Verify both are gone at 390px and 1440px and the panel opens signed in

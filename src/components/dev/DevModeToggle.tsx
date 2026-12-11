@@ -16,7 +16,8 @@ export function DevModeToggle() {
   } = useDevMode();
   
   const [isExpanded, setIsExpanded] = useState(false);
-  const onStock = useLocation().pathname.startsWith('/stock/');
+  const path = useLocation().pathname;
+  const onStock = path.startsWith('/stock/') || path === '/portfolio';
 
   // Only show in development or for debugging
   // Stock pages have no free corner; keep the dev toggle off them so it never covers controls.

@@ -53,3 +53,4 @@
 - Rule monitors (drawdown brake, weekly loss, rebalance band, time limit) run in `check-price-alerts` via pure `_shared/rulesMonitor.ts` and insert `rule_monitor` notifications deduped by `dedupe_key`.
 - Stock My portfolio combines sized holding lots with open journal lots in pure `myPortfolio.ts`, sharing Portfolio impact's batched closes; panel diagnostics explicitly use invested-money denominators without changing purchase gates.
 - Portfolio sheets cover navigation while nested dialogs rise above them through scoped CSS; account totals require complete share/close coverage and an entered cash balance.
+- `/portfolio` and stock portfolio commands use the shared MyPortfolioPanel in full-page mode, retaining the viewed ticker in `?stock=`; one view keeps holdings, cash, rules and audit arithmetic consistent.
