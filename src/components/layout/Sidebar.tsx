@@ -135,16 +135,10 @@ export function Sidebar() {
       // },
       { 
         label: "Investments Builder", 
-        subtitle: "Build & Analyze",
+        subtitle: "Build & Practice",
         href: "/portfolio-visualizer", 
         icon: PieChart,
         isPremium: true,
-      },
-      { 
-        label: "Sim Trading", 
-        subtitle: "Paper Trade",
-        href: "/sim-trading", 
-        icon: Activity,
       },
       { 
         label: "Options Analyzer", 

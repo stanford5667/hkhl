@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 import { SimPortfolioDetail } from '@/components/sim-trading/SimPortfolioDetail';
 import { PortfolioGoalsSetup } from '@/components/sim-trading/PortfolioGoalsSetup';
 import { format, differenceInDays } from 'date-fns';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 interface SimPortfolio {
   id: string;
@@ -30,7 +30,8 @@ export default function SimTrading() {
   const navigate = useNavigate();
   const [portfolios, setPortfolios] = useState<SimPortfolio[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedPortfolio, setSelectedPortfolio] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const [selectedPortfolio, setSelectedPortfolio] = useState<string | null>(searchParams.get('sim'));
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newCapital, setNewCapital] = useState('100000');

@@ -1,3 +1,4 @@
+import { PracticeThisMixButton } from '@/components/sim-trading/PracticeThisMixButton';
 // Portfolio Visualizer - Institutional Multi-Asset Management Suite
 // "Choose Your Path" experience: Manual vs AI Co-Pilot vs IPS Questionnaire modes
 
@@ -1937,6 +1938,11 @@ export default function PortfolioVisualizer() {
                 </DropdownMenuContent>
               </DropdownMenu>
               
+              <PracticeThisMixButton
+                allocations={allocations.map(a => ({ symbol: a.symbol, weight: a.weight }))}
+                capital={investorProfile.investableCapital}
+                onNeedAuth={() => requireAuth(() => {})}
+              />
               {/* Save Portfolio Button - available to all, requires auth to save */}
               <Dialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>
                 <DialogTrigger asChild>

@@ -59,3 +59,5 @@
 - Stock chart indicator formulas reuse `lib/charting/indicators` through pure `lib/chart/indicators`; audits export the same input history, and smoothing uses Wilder averages so RSI remains reproducible.
 - Stock-only chart fetching lives in `useStockChartData`, separate from the existing dashboard hook; it uses verified Polygon aggregates without synthetic fallback.
 - Chart preference writes are serialized and update only chart settings; independent `price_level` alerts survive trade-decision saves and reuse the daily alert checker.
+
+- Investments Builder and Sim Trading share one page (`InvestmentsHub`, Build/Practice via `?tab=`; `/sim-trading` opens Practice); "Practice trade this mix" creates a sim portfolio from the built weights so the mix you build is the one you trade.

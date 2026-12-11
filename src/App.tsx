@@ -46,7 +46,7 @@ const StockScreenerPage = lazy(() => import('./pages/StockScreenerPage'));
 const EarningsCalendarPage = lazy(() => import('./pages/EarningsCalendarPage'));
 const MarketMoversPage = lazy(() => import('./pages/MarketMoversPage'));
 const TickerDetail = lazy(() => import('./pages/TickerDetail'));
-const PortfolioVisualizer = lazy(() => import('./pages/PortfolioVisualizer'));
+const InvestmentsHub = lazy(() => import('./pages/InvestmentsHub'));
 const PredictionMarketsAI = lazy(() => import('./pages/PredictionMarketsAI'));
 const DiscoveryHub = lazy(() => import('./pages/DiscoveryHub'));
 const NewsIntelligence = lazy(() => import('./pages/NewsIntelligence'));
@@ -79,7 +79,6 @@ const Upgrade = lazy(() => import('./pages/Upgrade'));
 const Affiliate = lazy(() => import('./pages/Affiliate'));
 const ManagementFee = lazy(() => import('./pages/ManagementFee'));
 const SmsConsent = lazy(() => import('./pages/SmsConsent'));
-const SimTrading = lazy(() => import('./pages/SimTrading'));
 const MyResearch = lazy(() => import('./pages/MyResearch'));
 const Journal = lazy(() => import('./pages/Journal'));
 const OptionsAnalyzerPage = lazy(() => import('./pages/OptionsAnalyzer'));
@@ -160,7 +159,7 @@ const App = () => {
                               <Route path="/earnings-calendar" element={<EarningsCalendarPage />} />
                               <Route path="/market-movers" element={<MarketMoversPage />} />
                               <Route path="/stock/:ticker" element={<TickerDetail />} />
-                              <Route path="/portfolio-visualizer" element={<PortfolioVisualizer />} />
+                              <Route path="/portfolio-visualizer" element={<InvestmentsHub />} />
                               <Route path="/prediction-ai" element={<PredictionMarketsAI />} />
                               <Route path="/discovery" element={<DiscoveryHub />} />
                               <Route path="/investment-plan" element={<InvestmentPlan />} />
@@ -203,7 +202,7 @@ const App = () => {
                               <Route path="/stock-swipe" element={<StockDiscovery />} />
                               <Route path="/management-fee" element={<ManagementFee />} />
                               <Route path="/sms-consent" element={<SmsConsent />} />
-                              <Route path="/sim-trading" element={<SimTrading />} />
+                              <Route path="/sim-trading" element={<InvestmentsHub />} />
                               <Route path="/my-research" element={<MyResearch />} />
                               <Route path="/journal" element={<Journal />} />
                               <Route path="/options-analyzer" element={<OptionsAnalyzerPage />} />
