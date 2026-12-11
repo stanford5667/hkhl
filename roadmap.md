@@ -1,4 +1,9 @@
 # Roadmap
+## Signed-out homepage
+- [x] Add a guest-only homepage at / while signed-in users keep the existing Research page
+- [x] Add hero, path picker, workflow, three-strategy demo, proof, plan comparison, FAQ, CTA and legal footer
+- [x] Reuse the lesson preview and global ticker search; verify mobile CTA visibility, guest interactions and signed-in routing
+- [x] Verify 320/390/768/1440 layouts without horizontal overflow, one homepage h1, real preview loading, search, demo switching, FAQ, CTA destinations and signed-in / and /research; full suite: 386 passed, 6 unrelated pre-existing failures
 ## Full portfolio view
 - [x] Make Open my portfolio and /portfolio open the full holdings, cash and rules view
 - [x] Reuse portfolio math and saved data; support empty, guest and mobile views without sideways scrolling

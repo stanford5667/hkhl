@@ -39,6 +39,7 @@ const CashFlowBuildupPage = lazy(() => import('./pages/CashFlowBuildupPage'));
 const ModelViewerPage = lazy(() => import('./pages/ModelViewerPage'));
 const Tasks = lazy(() => import('./pages/Tasks'));
 const Research = lazy(() => import('./pages/Research'));
+const Home = lazy(() => import('./pages/Home'));
 const AssetResearch = lazy(() => import('./pages/AssetResearch'));
 const Watchlist = lazy(() => import('./pages/Watchlist'));
 const StockScreenerPage = lazy(() => import('./pages/StockScreenerPage'));
@@ -131,7 +132,7 @@ const App = () => {
                         <Layout>
                           <Suspense fallback={<PageLoader />}>
                             <Routes>
-                              <Route path="/" element={<Research />} />
+                              <Route path="/" element={<Home />} />
                               <Route path="/news" element={<NewsIntelligence />} />
                               <Route path="/auth" element={<Auth />} />
                               <Route path="/reset-password" element={<ResetPassword />} />

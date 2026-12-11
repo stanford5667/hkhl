@@ -58,7 +58,7 @@ export function Layout({ children }: LayoutProps) {
     }
   }, [user, navigate]);
 
-  // Keyboard shortcut for search (Cmd+K / Ctrl+K)
+  // Keyboard shortcut for search (Cmd+K / Ctrl+K), plus an explicit opener for page CTAs.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k' && !window.location.pathname.startsWith('/stock/')) {
@@ -66,8 +66,13 @@ export function Layout({ children }: LayoutProps) {
         setSearchOpen(true);
       }
     };
+    const handleOpenSearch = () => setSearchOpen(true);
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('assetlabs:open-search', handleOpenSearch);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('assetlabs:open-search', handleOpenSearch);
+    };
   }, []);
 
   // Enable event notifications (checks for upcoming events and shows toasts)

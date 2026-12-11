@@ -348,12 +348,16 @@ function StatCard({
   );
 }
 
-export function BacktestDemo() {
+export function BacktestDemo({ beginner = false }: { beginner?: boolean }) {
   const reduced = usePrefersReducedMotion();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [activeId, setActiveId] = useState(DEMO_STRATEGIES[0].id);
-  const strategy = DEMO_STRATEGIES.find((s) => s.id === activeId) ?? DEMO_STRATEGIES[0];
+  const strategies = beginner
+    ? DEMO_STRATEGIES.filter((s) => ['rsi', 'golden-cross', 'vol-target'].includes(s.id))
+    : DEMO_STRATEGIES;
+  const [activeId, setActiveId] = useState(strategies[0].id);
+  const strategy = strategies.find((s) => s.id === activeId) ?? strategies[0];
+  const finalPoint = strategy.series.points[strategy.series.points.length - 1];
 
   const points = useMorphSeries(strategy.series.points, !reduced);
 
@@ -384,28 +388,34 @@ export function BacktestDemo() {
 
   return (
     <DemoCard accent>
-      <DemoVisual className="w-full">
-        <StockChartPreview />
-      </DemoVisual>
+      {!beginner && (
+        <>
+          <DemoVisual className="w-full">
+            <StockChartPreview />
+          </DemoVisual>
 
-      {/* Divider between the live ticker and the backtested strategy */}
-      <div className="mt-4 flex items-center gap-3">
-        <span className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-700 to-slate-700" />
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Then test a strategy</span>
-        <span className="h-px flex-1 bg-gradient-to-l from-transparent via-slate-700 to-slate-700" />
-      </div>
+          {/* Divider between the live ticker and the backtested strategy */}
+          <div className="mt-4 flex items-center gap-3">
+            <span className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-700 to-slate-700" />
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Then test a strategy</span>
+            <span className="h-px flex-1 bg-gradient-to-l from-transparent via-slate-700 to-slate-700" />
+          </div>
+        </>
+      )}
 
       <DemoCardHeader
         className="mt-4"
         icon={<Activity className="h-4 w-4 text-blue-400" />}
-        category="Backtested strategy"
+        category={beginner ? 'A simulated example' : 'Backtested strategy'}
         title={strategy.name}
-        subtitle={`${strategy.techName} · ${strategy.ticker} · 2020–2024 · weekly`}
-        right={<SampleBadge label="Backtest" />}
+        subtitle={beginner ? `${strategy.ticker} · 2020–2024 · weekly` : `${strategy.techName} · ${strategy.ticker} · 2020–2024 · weekly`}
+        right={<SampleBadge label={beginner ? 'Simulated' : 'Backtest'} />}
       />
 
-      <p className="mt-1 text-[10px] leading-relaxed text-white/50">
-        Chart shows historical performance if you had invested in {strategy.ticker} over this period using the {strategy.techName} rule. Results are simulated from historical prices, not actual trades.
+      <p className={cn('mt-1 leading-relaxed text-white/50', beginner ? 'text-xs' : 'text-[10px]')}>
+        {beginner
+          ? `See how a rules-based idea would have performed in ${strategy.ticker}. Simulated from historical prices, not actual trades.`
+          : `Chart shows historical performance if you had invested in ${strategy.ticker} over this period using the ${strategy.techName} rule. Results are simulated from historical prices, not actual trades.`}
       </p>
 
 
@@ -416,7 +426,7 @@ export function BacktestDemo() {
           <span className="text-[10px] text-gray-500">Tap to switch</span>
         </div>
         <div className="mt-1.5 flex flex-wrap gap-2">
-          {DEMO_STRATEGIES.map((s) => {
+          {strategies.map((s) => {
             const isActive = s.id === activeId;
             return (
               <motion.button
@@ -425,7 +435,7 @@ export function BacktestDemo() {
                 whileTap={{ scale: 0.97 }}
                 transition={DEMO_SPRING}
                 onClick={() => {
-                  if (!user) {
+                  if (!user && !beginner) {
                     navigate('/auth', { state: { mode: 'signup' } });
                     return;
                   }
@@ -449,7 +459,7 @@ export function BacktestDemo() {
                 </span>
                 <div className="flex flex-col leading-tight">
                   <span className="text-[10px] font-semibold">{s.name}</span>
-                  <span className="text-[8px] text-gray-500">{s.techName}</span>
+                  {!beginner && <span className="text-[8px] text-gray-500">{s.techName}</span>}
                 </div>
               </motion.button>
             );
@@ -563,6 +573,16 @@ export function BacktestDemo() {
         </div>
       </DemoVisual>
 
+      {beginner && finalPoint && (
+        <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-3">
+          <p className="text-xs text-muted-foreground">The plain-English result</p>
+          <p className="mt-1 text-base font-semibold leading-snug text-foreground">
+            ${DEMO_INITIAL_CAPITAL.toLocaleString()} would have grown to ${finalPoint.equity.toLocaleString()}
+            <span className="text-muted-foreground"> (vs ${finalPoint.benchmark.toLocaleString()} buy &amp; hold)</span>
+          </p>
+        </div>
+      )}
+
       {/* Condensed stats grid — bordered, accent-colored cards */}
       <TooltipProvider delayDuration={200}>
         <div className="mt-4 space-y-2">
@@ -617,20 +637,22 @@ export function BacktestDemo() {
         </div>
       </TooltipProvider>
 
-      {/* Prompt-bar styled button — clearly an action, not a dead input */}
-      <motion.button
-        type="button"
-        whileTap={{ scale: 0.98 }}
-        transition={DEMO_SPRING}
-        onClick={() => navigate('/auth', { state: { mode: 'signup' } })}
-        className="mt-3 flex min-h-[44px] w-full cursor-pointer items-center gap-2 rounded-xl border border-white/[0.14] bg-slate-900/70 px-3 text-left text-[11px] text-gray-400 transition-colors shadow-sm hover:border-white/25 hover:text-gray-200"
-      >
-        <Sparkles className="h-3.5 w-3.5 flex-shrink-0 text-cyan-400" />
-        <span className="truncate">Build my strategy with AI</span>
-        <span className="ml-auto flex-shrink-0 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-cyan-300">
-          Start free
-        </span>
-      </motion.button>
+      {!beginner && (
+        /* Prompt-bar styled button — clearly an action, not a dead input */
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.98 }}
+          transition={DEMO_SPRING}
+          onClick={() => navigate('/auth', { state: { mode: 'signup' } })}
+          className="mt-3 flex min-h-[44px] w-full cursor-pointer items-center gap-2 rounded-xl border border-white/[0.14] bg-slate-900/70 px-3 text-left text-[11px] text-gray-400 transition-colors shadow-sm hover:border-white/25 hover:text-gray-200"
+        >
+          <Sparkles className="h-3.5 w-3.5 flex-shrink-0 text-cyan-400" />
+          <span className="truncate">Build my strategy with AI</span>
+          <span className="ml-auto flex-shrink-0 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-cyan-300">
+            Start free
+          </span>
+        </motion.button>
+      )}
     </DemoCard>
   );
 }
