@@ -405,6 +405,13 @@
     border-radius: 50%;
     background: hsl(var(--stock-tab));
   }
+  .stock-tab-icon {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    color: hsl(var(--stock-tab));
+    stroke-width: 2;
+  }
 }
 @layer components {
   /* Glass card effect */

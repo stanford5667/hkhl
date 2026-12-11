@@ -30,7 +30,8 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import { CARD, CHIP, FOCUS, SELECTED, UNSELECTED } from './ui';
 
 export const SECTION_TABS = [
-  { id: 'overview', label: 'Chart' }, { id: 'business', label: 'Business' }, { id: 'themes', label: 'Themes' }, { id: 'impact', label: 'Portfolio impact' },
+  { id: 'overview', label: 'Chart', icon: ChartCandlestick }, { id: 'business', label: 'Business', icon: BriefcaseBusiness },
+  { id: 'themes', label: 'Themes', icon: Lightbulb }, { id: 'impact', label: 'Portfolio impact', icon: PieChart },
 ] as const;
 export const MORE_TABS = [{ id: 'news', label: 'News' }, { id: 'sec', label: 'Filings' }, { id: 'backtest', label: 'Backtest' }, { id: 'quant-lab', label: 'Trading Lab' }] as const;
 /** Left-card tab a goal opens on when the URL names none. */
@@ -59,6 +60,7 @@ import { journalTotals, ruleBase } from '@/lib/rules/context';
 import { RulesBox, EditRulesDialog } from './RulesBox';
 import { STOCK_TAB_CLASS, TabEvidenceContext, TabTakeaways, type TabTakeaway } from './TabTakeaways';
 import { useCompanyNews, useSecFilings } from '@/hooks/useCompanyResearch';
+import { BriefcaseBusiness, ChartCandlestick, Lightbulb, MoreHorizontal, PieChart } from 'lucide-react';
 
 interface Props {
   level: ExperienceLevel;
@@ -293,10 +295,10 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
         <div className={cn(CARD, 'order-1 flex min-w-0 flex-col !p-3 md:!p-4 lg:col-span-7 lg:min-h-0')}>
           <div role="tablist" aria-label="Stock sections" className="stock-section-tabs mb-2 grid shrink-0 grid-cols-5 gap-1 border-b border-border pb-2">
             {SECTION_TABS.map(t => <Button key={t.id} variant="ghost" type="button" role="tab" aria-selected={sec === t.id} onClick={() => { setAuditOpen(false); onSection(t.id); }}
-              className={cn('stock-section-tab h-14 min-w-0 flex-col gap-1 whitespace-normal rounded-md border px-1 py-1 text-xs font-semibold leading-4 sm:flex-row sm:gap-2 sm:px-2 sm:text-sm', STOCK_TAB_CLASS[t.id], FOCUS)}><span className="stock-tab-dot" aria-hidden="true" /><span className="[overflow-wrap:normal]">{t.label}</span></Button>)}
+              className={cn('stock-section-tab h-16 min-w-0 flex-col gap-1 whitespace-normal rounded-md border px-1 py-1 text-xs font-semibold leading-4 sm:h-14 sm:flex-row sm:gap-2 sm:px-2 sm:text-sm', STOCK_TAB_CLASS[t.id], FOCUS)}><span className="flex items-center gap-1.5"><t.icon className="stock-tab-icon" aria-hidden="true" /><span className="stock-tab-dot" aria-hidden="true" /></span><span className="[overflow-wrap:normal]">{t.label}</span></Button>)}
             <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" type="button" role="tab" aria-selected={MORE_TABS.some(t => t.id === sec)}
-              className={cn('stock-section-tab stock-section-more h-14 min-w-0 flex-col gap-1 whitespace-normal rounded-md border px-1 py-1 text-xs font-semibold leading-4 sm:flex-row sm:gap-2 sm:px-2 sm:text-sm', FOCUS)}>
-              <span className="stock-tab-dot" aria-hidden="true" />{MORE_TABS.find(t => t.id === sec)?.label ?? 'More'} ▾</Button></DropdownMenuTrigger>
+              className={cn('stock-section-tab stock-section-more h-16 min-w-0 flex-col gap-1 whitespace-normal rounded-md border px-1 py-1 text-xs font-semibold leading-4 sm:h-14 sm:flex-row sm:gap-2 sm:px-2 sm:text-sm', FOCUS)}>
+              <span className="flex items-center gap-1.5"><MoreHorizontal className="stock-tab-icon" aria-hidden="true" /><span className="stock-tab-dot" aria-hidden="true" /></span><span className="[overflow-wrap:normal]">{MORE_TABS.find(t => t.id === sec)?.label ?? 'More'} ▾</span></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="start">{MORE_TABS.map(t => <DropdownMenuItem key={t.id} onSelect={() => { setAuditOpen(false); onSection(t.id); }}>{t.label}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
