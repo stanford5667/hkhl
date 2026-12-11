@@ -68,49 +68,69 @@ export function StockDetailLayout({
   const isPositive = (changePercent ?? change ?? 0) >= 0;
   const btn = 'inline-flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border px-2 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
+  const identity = (
+    <div className="flex min-w-0 items-center gap-2">
+      {onBack && (
+        <Button variant="ghost" size="icon" onClick={onBack} className="h-8 w-8 shrink-0" aria-label="Go back">
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
+      )}
+      <div className="min-w-0">
+        <h1 className={cn("font-bold text-foreground", hideTabs ? "!leading-none" : "leading-none", headerCenter ? "text-2xl" : "text-[28px]")}>{ticker}</h1>
+        <p className={cn("mt-1 text-sm text-muted-foreground", headerCenter ? "line-clamp-2 max-w-[96px] text-xs leading-4" : hideTabs ? "line-clamp-2 break-words leading-5 md:truncate" : "truncate")}>{[companyName, sector].filter(Boolean).join(' · ')}</p>
+      </div>
+    </div>
+  );
+
+  const priceGroup = (
+    <div className={cn("flex min-w-0 items-center", headerCenter ? "gap-2" : "gap-4", headerCenter ? "ml-auto lg:ml-0" : "ml-auto")}>
+      {price != null && (
+        <div className={cn("text-right", hideTabs && "max-w-[180px] md:max-w-none")}>
+          <div className={cn("font-semibold tabular-nums text-foreground", hideTabs ? "text-[28px] leading-none" : "text-xl")}>${price.toFixed(2)}</div>
+          {changePercent != null && (
+            <div className={cn('inline-flex items-center gap-0.5 text-sm font-medium tabular-nums', hideTabs && 'mt-1', isPositive ? 'text-success' : 'text-destructive')}>
+              {isPositive ? <TrendingUp className="h-3.5 w-3.5" aria-hidden /> : <TrendingDown className="h-3.5 w-3.5" aria-hidden />}
+              {quoteSource ? <span className="whitespace-nowrap">{isPositive ? '+' : ''}{changePercent.toFixed(2)}%{!headerCenter && change != null && <span className="ml-1 text-xs text-muted-foreground">{`${isPositive ? '+' : '−'}$${Math.abs(change).toFixed(2)}`}</span>}</span> : <>{change != null && `${isPositive ? '+' : '−'}$${Math.abs(change).toFixed(2)} `}({isPositive ? '+' : ''}{changePercent.toFixed(2)}%)</>}
+            </div>
+          )}
+        </div>
+      )}
+      {headerMarket && <div className="hidden min-w-0 overflow-x-auto scrollbar-hide md:block">{headerMarket}</div>}
+      {(onWatch || onAddToPortfolio) && <div className="grid w-[260px] grid-cols-2 gap-2">
+        {onWatch && (
+          <button type="button" onClick={onWatch} className={btn} aria-pressed={!!isWatching}>
+            <Star className={cn('hidden h-4 w-4 shrink-0 2xl:inline', isWatching && 'fill-primary text-primary')} />{isWatching ? 'Watching' : 'Watch'}
+          </button>
+        )}
+        {onAddToPortfolio && (
+          <button type="button" onClick={onAddToPortfolio} className={btn}>
+            <Plus className="hidden h-4 w-4 shrink-0 2xl:inline" />Add to portfolio
+          </button>
+        )}
+      </div>}
+    </div>
+  );
+
   return (
     <div className="flex h-[calc(100vh-56px-64px)] flex-col md:h-[calc(100vh-64px)]">
       <div className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-sm">
-        <div className={cn("mx-auto max-w-[1200px] gap-3 px-3 py-3 md:px-4", hideTabs ? "grid grid-cols-[minmax(0,1fr)_auto] items-start md:flex md:flex-wrap md:items-center md:justify-between" : "flex flex-wrap items-center justify-between", headerCenter ? "md:gap-3 lg:py-2 xl:flex-nowrap" : "md:gap-6")}>
-          <div className="flex min-w-0 items-center gap-2">
-            {onBack && (
-              <Button variant="ghost" size="icon" onClick={onBack} className="h-8 w-8 shrink-0" aria-label="Go back">
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-            )}
-            <div className="min-w-0">
-              <h1 className={cn("font-bold text-foreground", hideTabs ? "!leading-none" : "leading-none", headerCenter ? "text-2xl" : "text-[28px]")}>{ticker}</h1>
-              <p className={cn("mt-1 text-sm text-muted-foreground", headerCenter ? "line-clamp-2 max-w-[96px] text-xs leading-4" : hideTabs ? "line-clamp-2 break-words leading-5 md:truncate" : "truncate")}>{[companyName, sector].filter(Boolean).join(' · ')}</p>
+        {hideTabs ? (
+          <div className="mx-auto max-w-[1200px] px-3 py-3 md:px-4">
+            <div className="rounded-2xl border border-border bg-card p-3 shadow-sm md:px-4 md:py-3">
+              <div className="flex min-w-0 items-center justify-between gap-3">
+                {identity}
+                {priceGroup}
+              </div>
+              {headerCenter && <div className="mt-3 min-w-0 overflow-x-auto scrollbar-hide">{headerCenter}</div>}
             </div>
           </div>
-          <div className={cn("flex min-w-0 items-center", headerCenter ? "gap-2" : "gap-4", headerCenter ? "ml-auto lg:ml-0" : "ml-auto")}>
-            {price != null && (
-              <div className={cn("text-right", hideTabs && "max-w-[180px] md:max-w-none")}>
-                <div className={cn("font-semibold tabular-nums text-foreground", hideTabs ? "text-[28px] leading-none" : "text-xl")}>${price.toFixed(2)}</div>
-                {changePercent != null && (
-                  <div className={cn('inline-flex items-center gap-0.5 text-sm font-medium tabular-nums', hideTabs && 'mt-1', isPositive ? 'text-success' : 'text-destructive')}>
-                    {isPositive ? <TrendingUp className="h-3.5 w-3.5" aria-hidden /> : <TrendingDown className="h-3.5 w-3.5" aria-hidden />}
-                    {quoteSource ? <span className="whitespace-nowrap">{isPositive ? '+' : ''}{changePercent.toFixed(2)}%{!headerCenter && change != null && <span className="ml-1 text-xs text-muted-foreground">{`${isPositive ? '+' : '−'}$${Math.abs(change).toFixed(2)}`}</span>}</span> : <>{change != null && `${isPositive ? '+' : '−'}$${Math.abs(change).toFixed(2)} `}({isPositive ? '+' : ''}{changePercent.toFixed(2)}%)</>}
-                  </div>
-                )}
-              </div>
-            )}
-          {headerMarket && <div className="hidden min-w-0 overflow-x-auto scrollbar-hide md:block">{headerMarket}</div>}
-          {(onWatch || onAddToPortfolio) && <div className="grid w-[260px] grid-cols-2 gap-2">
-            {onWatch && (
-              <button type="button" onClick={onWatch} className={btn} aria-pressed={!!isWatching}>
-                <Star className={cn('hidden h-4 w-4 shrink-0 2xl:inline', isWatching && 'fill-primary text-primary')} />{isWatching ? 'Watching' : 'Watch'}
-              </button>
-            )}
-            {onAddToPortfolio && (
-              <button type="button" onClick={onAddToPortfolio} className={btn}>
-                <Plus className="hidden h-4 w-4 shrink-0 2xl:inline" />Add to portfolio
-              </button>
-            )}
-          </div>}
+        ) : (
+          <div className={cn("mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-3 py-3 md:px-4", headerCenter ? "md:gap-3 lg:py-2 xl:flex-nowrap" : "md:gap-6")}>
+            {identity}
+            {priceGroup}
+            {headerCenter && <div className="min-w-0 basis-full overflow-x-auto scrollbar-hide xl:ml-auto xl:basis-auto xl:overflow-visible">{headerCenter}</div>}
           </div>
-          {headerCenter && <div className="min-w-0 basis-full overflow-x-auto scrollbar-hide xl:ml-auto xl:basis-auto xl:overflow-visible">{headerCenter}</div>}
-        </div>
+        )}
         {!hideTabs && <nav aria-label="Stock sections" className="overflow-x-auto scrollbar-hide px-3 pb-3 md:px-4">
           <div className="mx-auto grid min-w-max max-w-[1200px] gap-2 md:min-w-0" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(136px, 1fr))` }}>
             {tabs.map(tab => {
