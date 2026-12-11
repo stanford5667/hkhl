@@ -6,7 +6,6 @@ import {
   BarChart3, 
   Search, 
   Menu,
-  ClipboardList,
   Shield,
   FlaskConical,
   HelpCircle,
@@ -40,7 +39,6 @@ const baseMobileNavItems = [
 const adminMobileNavItems = [
   { label: "Research", href: "/research", icon: Search, color: "text-blue-400", activeBg: "bg-blue-500/15" },
   { label: "Chat", href: "/community", icon: MessageCircle, color: "text-emerald-400", activeBg: "bg-emerald-500/15" },
-  { label: "My Work", href: "/my-research", icon: ClipboardList, color: "text-rose-400", activeBg: "bg-rose-500/15" },
   { label: "Academy", href: "/academy", icon: BookOpen, color: "text-amber-400", activeBg: "bg-amber-500/15" },
   { label: "More", href: "#menu", icon: Menu, isMenu: true, color: "text-violet-400", activeBg: "bg-violet-500/15" },
 ];

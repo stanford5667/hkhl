@@ -57,3 +57,6 @@
 ## Smart Money removal
 - [x] Remove Smart Money from the sidebar, the phone menu and the research hub card grid
 - [x] Verify the hub and menus show no Smart Money signed in, and the page still opens by address
+## My Research hidden
+- [x] Hide My Research from the sidebar and the phone bottom bar; the page itself stays
+- [x] Verify no button anywhere opens it, signed in at 1440px and 390px, and the page still opens by address
