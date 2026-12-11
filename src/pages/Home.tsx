@@ -7,13 +7,12 @@ import {
   BookOpen,
   Check,
   ChevronRight,
-  FlaskConical,
   GraduationCap,
   PieChart,
+  MessagesSquare,
   Play,
   Search,
   Sparkles,
-  TrendingUp,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -252,7 +251,7 @@ function HomePage() {
     document.title = "Asset Labs AI — Build a smarter portfolio";
     description?.setAttribute(
       "content",
-      "Learn investing, test ideas on historical data, and track your portfolio with Asset Labs AI. Free to start.",
+      "Research stocks in plain English, learn from fund managers, and share trade ideas in a live community chat. Free to start with Asset Labs AI.",
     );
     return () => {
       document.title = previousTitle;
@@ -267,17 +266,17 @@ function HomePage() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <section className="grid items-center gap-8 py-7 sm:py-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-16" aria-labelledby="home-heading">
           <div>
-            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-primary">Investing, made easier to start</p>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-primary">Research · Learn · Share ideas</p>
             <h1 id="home-heading" className="max-w-xl text-3xl font-bold leading-[1.12] tracking-tight text-foreground sm:text-5xl lg:text-[3.35rem]">
-              Build a smarter portfolio — even if you&apos;re just starting out
+              Research stocks, learn investing, and share ideas — in one place
             </h1>
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-lg">
-              Learn from fund managers, test any idea on decades of real data, and track your portfolio — all free to start.
+              Plain-English research on 12,000+ tickers, lessons from fund managers, and a live chat room where members trade ideas. Free to start.
             </p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Button asChild size="lg" className="w-full gap-2 sm:w-auto">
-                <Link to="/portfolio-visualizer">
-                  Build my first portfolio
+                <Link to="/research">
+                  Start researching free
                   <ArrowRight aria-hidden="true" />
                 </Link>
               </Button>
@@ -287,6 +286,17 @@ function HomePage() {
               </Button>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">Free forever plan · No credit card</p>
+            <ul className="mt-5 flex flex-wrap gap-2" aria-label="What's inside">
+              {[
+                { icon: Search, text: "Stock research" },
+                { icon: GraduationCap, text: "92 lessons" },
+                { icon: MessagesSquare, text: "Trade-idea chat" },
+              ].map((p) => (
+                <li key={p.text} className="flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1 text-xs text-muted-foreground">
+                  <p.icon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />{p.text}
+                </li>
+              ))}
+            </ul>
           </div>
           <PortfolioPreview />
         </section>
@@ -324,20 +334,25 @@ function HomePage() {
         </section>
 
         <section className="border-t border-border py-10 sm:py-14" aria-labelledby="how-heading">
-          <SectionIntro id="how-heading" eyebrow="One simple workflow" title="How it works" />
+          <SectionIntro id="how-heading" eyebrow="Everything in one place" title="Three ways Asset Labs AI helps you invest">
+            <p>Each part works on its own, and they work best together.</p>
+          </SectionIntro>
           <div className="grid gap-4 md:grid-cols-3">
             {[
-              { number: "1", icon: BookOpen, title: "Learn", text: "Build confidence with short lessons from experienced fund managers." },
-              { number: "2", icon: FlaskConical, title: "Test", text: "Try an idea on historical data before you make a decision." },
-              { number: "3", icon: TrendingUp, title: "Track", text: "Keep your portfolio and simulated trades in one place." },
+              { number: "1", icon: Search, title: "Research", to: "/research", link: "Explore research", text: "Charts, financials, news and filings for any stock, explained in plain English with every number traceable to its source." },
+              { number: "2", icon: BookOpen, title: "Education", to: "/academy", link: "Browse lessons", text: "Short video lessons and quizzes from experienced fund managers, from first steps to advanced strategy." },
+              { number: "3", icon: MessagesSquare, title: "Trade-idea chat room", to: "/community", link: "See the community", text: "Share ideas, post research and discuss setups with other members in live chat rooms." },
             ].map((step) => (
-              <div key={step.number} className="rounded-xl border border-border bg-card/50 p-5">
+              <div key={step.number} className="flex flex-col rounded-xl border border-border bg-card/50 p-5">
                 <div className="flex items-center gap-3">
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 font-mono text-sm font-semibold text-primary">{step.number}</span>
                   <step.icon className="h-5 w-5 text-primary" aria-hidden="true" />
                   <h3 className="text-lg font-semibold text-foreground">{step.title}</h3>
                 </div>
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{step.text}</p>
+                <p className="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">{step.text}</p>
+                <Link to={step.to} className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded">
+                  {step.link}<ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
               </div>
             ))}
           </div>
