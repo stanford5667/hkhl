@@ -54,3 +54,6 @@
 - [x] Saved per-user settings and independent chart price alerts
 - [ ] Verify pure indicator fixtures, alert rules and existing stock tests
 - [ ] Verify signed-in INTC desktop/phone expansion, tools, audit, alerts and settings reload; keep reading preference unchanged
+## Smart Money removal
+- [x] Remove Smart Money from the sidebar, the phone menu and the research hub card grid
+- [x] Verify the hub and menus show no Smart Money signed in, and the page still opens by address

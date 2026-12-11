@@ -20,7 +20,6 @@ import {
   Flame,
   Activity,
   SlidersHorizontal,
-  Fish,
   MessageCircle
 } from "lucide-react";
 import { useState } from "react";
@@ -141,7 +140,6 @@ function MobileSidebarContent({ onNavigate }: { onNavigate: () => void }) {
     { label: "Portfolio Builder", href: "/portfolio-visualizer", icon: PieChart },
     { label: "Sim Trading", href: "/sim-trading", icon: Activity },
     { label: "Options Analyzer", href: "/options-analyzer", icon: SlidersHorizontal },
-    ...(isAdmin ? [{ label: "Smart Money", href: "/smart-money", icon: Fish }] : []),
     { label: "Academy", href: "/academy", icon: BookOpen },
     ...(isAdmin ? [{ label: "Admin Portal", href: "/admin", icon: Shield }] : []),
   ];

@@ -32,7 +32,6 @@ export default function ResearchPage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["hub-chatrooms-latest"] }),
         queryClient.invalidateQueries({ queryKey: ["hub-academy-progress"] }),
-        queryClient.invalidateQueries({ queryKey: ["hub-smart-money-latest"] }),
         queryClient.invalidateQueries({ refetchType: "active" }),
       ]);
     } finally {
