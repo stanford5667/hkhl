@@ -76,7 +76,6 @@ const SharedThemeAnalysis = lazy(() => import('./pages/SharedThemeAnalysis'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const Upgrade = lazy(() => import('./pages/Upgrade'));
 const Affiliate = lazy(() => import('./pages/Affiliate'));
-const InvestmentHeatmap = lazy(() => import('./pages/InvestmentHeatmap'));
 const ManagementFee = lazy(() => import('./pages/ManagementFee'));
 const SmsConsent = lazy(() => import('./pages/SmsConsent'));
 const SimTrading = lazy(() => import('./pages/SimTrading'));
@@ -193,7 +192,6 @@ const App = () => {
                               <Route path="/shared/post/:shareToken" element={<SharedPost />} />
                               <Route path="/landing" element={<LandingPage />} />
                               <Route path="/affiliate" element={<Affiliate />} />
-                              <Route path="/investment-heatmap" element={<InvestmentHeatmap />} />
                               {/* Redirects from old routes */}
                               <Route path="/portfolio" element={<MyPortfolio />} />
                               <Route path="/companies" element={<Navigate to="/" replace />} />

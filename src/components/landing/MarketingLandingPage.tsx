@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 
 import { motion, type Easing } from 'framer-motion';
-import { Zap, ChevronRight, Loader2, TrendingUp, GraduationCap, Globe, Play, Clock, Video, Activity, Target, Shield, DollarSign, Award, BarChart3, Flame, Sparkles } from 'lucide-react';
+import { Zap, ChevronRight, Loader2, TrendingUp, GraduationCap, Play, Clock, Video, Activity, Target, Shield, DollarSign, Award, BarChart3, Flame, Sparkles } from 'lucide-react';
 import { LandingHeatmapPreview } from './LandingHeatmapPreview';
 import { LandingMarketThemes } from './LandingMarketThemes';
 import { DemoCarousel } from '@/components/demos/DemoCarousel';
@@ -142,16 +142,6 @@ const WHAT_YOU_GET = [
     borderColor: 'border-cyan-500/20 hover:border-cyan-500/40',
     glow: 'hover:shadow-[0_0_24px_hsl(185_80%_50%/0.08)]',
     href: null,
-  },
-  {
-    icon: Globe,
-    title: 'Investment Themes',
-    description: 'AI-driven macro and sector themes with sentiment scores and related tickers.',
-    cta: 'Explore themes',
-    color: 'text-purple-400',
-    borderColor: 'border-purple-500/20 hover:border-purple-500/40',
-    glow: 'hover:shadow-[0_0_24px_hsl(270_70%_55%/0.08)]',
-    href: '/investment-heatmap',
   },
   {
     icon: GraduationCap,
