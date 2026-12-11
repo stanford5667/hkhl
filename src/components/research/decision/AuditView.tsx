@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Download, Flag } from 'lucide-react';
+import { ChevronDown, Download, Flag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useAuth } from '@/contexts/AuthContext';
@@ -108,11 +109,22 @@ export function SourcesTable({ questions, extra = [] }: { questions: QuestionVie
   const pro = useExperienceLevel().level === 'pro';
   const sources = [...extra, ...auditSources(questions.map(q => q.audit))];
   return <section className="border-t border-border pt-5" aria-label="Where each number comes from">
-    <h2 className="text-lg font-semibold text-foreground">Where each number comes from</h2>
+    <Collapsible>
+    <h2>
+      <CollapsibleTrigger asChild>
+        <Button variant="ghost" className="group h-auto w-full justify-between gap-3 whitespace-normal px-0 py-2 text-left text-lg font-semibold text-foreground focus-visible:ring-2">
+          <span>Where each number comes from</span>
+          <ChevronDown className="h-5 w-5 shrink-0 transition-transform motion-reduce:transition-none group-data-[state=open]:rotate-180" aria-hidden="true" />
+        </Button>
+      </CollapsibleTrigger>
+    </h2>
+    <CollapsibleContent>
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><SourceBadge kind="provider" />Reported input <SourceBadge kind="calculated" />Worked out from inputs <SourceBadge kind="user" />Your saved input</div>
     <p className="mt-2 text-xs text-muted-foreground">Tap any answer, then Check the math, to see every input, step and timestamp.</p>
     <table className="mt-4 w-full table-fixed text-left text-xs"><thead><tr className="border-b border-border"><th className="w-2/5 py-2 pr-3">Data point</th><th className="py-2">Type · Source and as-of</th></tr></thead>
       <tbody>{sources.map((s, i) => <tr key={i} className="border-b border-border align-top"><td className="break-words py-2 pr-3">{s.label}<p className="font-mono text-muted-foreground">{s.value}</p></td><td className="space-y-1 break-words py-2"><SourceBadge kind={s.kind} /><p>{plainSource(s.source, pro)}</p><p className="text-muted-foreground">{time(s.asOf)}</p></td></tr>)}</tbody>
     </table>
+    </CollapsibleContent>
+    </Collapsible>
   </section>;
 }
