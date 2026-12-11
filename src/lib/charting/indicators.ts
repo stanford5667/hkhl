@@ -381,48 +381,20 @@ export function calculateEMA(data: number[], length: number): (number | null)[] 
  * Relative Strength Index
  */
 export function calculateRSI(closes: number[], length: number): (number | null)[] {
-  const result: (number | null)[] = [];
-  const gains: number[] = [];
-  const losses: number[] = [];
-  
-  // Calculate price changes
-  for (let i = 1; i < closes.length; i++) {
-    const change = closes[i] - closes[i - 1];
-    gains.push(change > 0 ? change : 0);
-    losses.push(change < 0 ? -change : 0);
+  // Wilder's RSI: seed with simple averages, then smooth avg = (prev × (n − 1) + current) ÷ n.
+  const result: (number | null)[] = closes.map(() => null);
+  if (closes.length <= length) return result;
+  let gain = 0, loss = 0;
+  for (let i = 1; i <= length; i++) { const d = closes[i] - closes[i - 1]; if (d > 0) gain += d; else loss -= d; }
+  gain /= length; loss /= length;
+  const rsi = (g: number, l: number) => (l === 0 ? (g === 0 ? 50 : 100) : 100 - 100 / (1 + g / l));
+  result[length] = rsi(gain, loss);
+  for (let i = length + 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    gain = (gain * (length - 1) + Math.max(d, 0)) / length;
+    loss = (loss * (length - 1) + Math.max(-d, 0)) / length;
+    result[i] = rsi(gain, loss);
   }
-  
-  // First value is null
-  result.push(null);
-  
-  for (let i = 0; i < gains.length; i++) {
-    if (i < length - 1) {
-      result.push(null);
-    } else if (i === length - 1) {
-      const avgGain = gains.slice(0, length).reduce((a, b) => a + b, 0) / length;
-      const avgLoss = losses.slice(0, length).reduce((a, b) => a + b, 0) / length;
-      if (avgLoss === 0) {
-        result.push(100);
-      } else {
-        const rs = avgGain / avgLoss;
-        result.push(100 - (100 / (1 + rs)));
-      }
-    } else {
-      // Use smoothed averages
-      const prevRSI = result[i] as number;
-      const prevAvgGain = (100 - prevRSI) === 0 ? gains[i] : 
-        ((prevRSI / (100 - prevRSI)) * (length - 1) + gains[i]) / length;
-      const avgLoss = ((100 / (100 - prevRSI) - 1) * (length - 1) + losses[i]) / length;
-      
-      if (avgLoss === 0) {
-        result.push(100);
-      } else {
-        const rs = prevAvgGain / avgLoss;
-        result.push(100 - (100 / (1 + rs)));
-      }
-    }
-  }
-  
   return result;
 }
 

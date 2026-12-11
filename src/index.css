@@ -1108,3 +1108,12 @@
     z-index: 10002;
   }
 }
+
+@layer components {
+  /* Dialogs, menus and tooltips opened from the full-screen chart rise above it. */
+  body:has(.chart-expanded) [role="dialog"],
+  body:has(.chart-expanded) [data-radix-popper-content-wrapper],
+  body:has(.chart-expanded) [data-state="open"].fixed.inset-0 {
+    z-index: 10012 !important;
+  }
+}

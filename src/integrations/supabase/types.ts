@@ -7598,6 +7598,7 @@ export type Database = {
         Row: {
           account_size_usd: number | null
           cash_usd: number | null
+          chart_settings: Json | null
           drop_limit_pct: number | null
           hold_days: number | null
           max_position_pct: number | null
@@ -7616,6 +7617,7 @@ export type Database = {
         Insert: {
           account_size_usd?: number | null
           cash_usd?: number | null
+          chart_settings?: Json | null
           drop_limit_pct?: number | null
           hold_days?: number | null
           max_position_pct?: number | null
@@ -7633,6 +7635,7 @@ export type Database = {
         Update: {
           account_size_usd?: number | null
           cash_usd?: number | null
+          chart_settings?: Json | null
           drop_limit_pct?: number | null
           hold_days?: number | null
           max_position_pct?: number | null

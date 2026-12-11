@@ -1,4 +1,4 @@
-export type AlertKind = "buy" | "sell_if" | "take_profit" | "trend_up";
+export type AlertKind = "buy" | "sell_if" | "take_profit" | "trend_up" | "price_level";
 export interface AlertBar {
   date: string;
   close: number;
@@ -42,7 +42,7 @@ export function alertTrigger(
       previousSma,
     };
   const downward =
-    kind === "sell_if" || (kind === "buy" && prior.close >= price);
+    kind === "sell_if" || ((kind === "buy" || kind === "price_level") && prior.close >= price);
   return {
     triggered: downward ? today.low <= price : today.high >= price,
     formula: downward
