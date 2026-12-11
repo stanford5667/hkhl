@@ -1117,3 +1117,14 @@
     z-index: 10012 !important;
   }
 }
+
+:root {
+  --chart-compare-1: 271 81% 56%;
+  --chart-compare-2: 172 70% 35%;
+  --chart-compare-3: 25 90% 48%;
+}
+.dark {
+  --chart-compare-1: 271 90% 72%;
+  --chart-compare-2: 172 70% 55%;
+  --chart-compare-3: 25 90% 63%;
+}

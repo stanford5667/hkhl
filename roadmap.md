@@ -48,3 +48,9 @@
 - [x] Restore every goal’s full decision column on all evidence tabs
 - [x] Add cached-evidence takeaways and neutral tabs with non-status dots
 - [x] Verify Own/Trade/Learn in Standard on all eight tabs at 1440×900 and 390×844; light/dark screenshots, chip preservation, linked takeaways and no duplicated panels; 66 regression tests passed
+
+## Stock chart tools
+- [x] Full-screen chart with ranges, types, scales, indicators, compare, measure, events, snapshot and plan dragging
+- [x] Saved per-user settings and independent chart price alerts
+- [ ] Verify pure indicator fixtures, alert rules and existing stock tests
+- [ ] Verify signed-in INTC desktop/phone expansion, tools, audit, alerts and settings reload; keep reading preference unchanged

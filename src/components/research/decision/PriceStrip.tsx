@@ -24,8 +24,9 @@ import { computeIndicator, heikinAshi, indicatorAudit, indicatorName, INDICATORS
 import { barTimeFor, dailyBars, groupDaily, intradayBars, INTRADAY_SIZES, isIntraday, nyParts, rangeStart, type CandleSize, type ChartRange } from '@/lib/chart/bars';
 import type { ChartSettings, ChartType, ScaleMode } from '@/lib/chart/settings';
 import { useChartSettings } from '@/hooks/useChartSettings';
-import { useChartEvents, useClosestPeer, useCompareBars, useCreatePriceAlert, useIntradayBars, type ChartEvent } from '@/hooks/useChartData';
+import { useChartEvents, useClosestPeer, useCompareBars, useCreatePriceAlert, useIntradayBars, type ChartEvent } from '@/hooks/useStockChartData';
 import { sectorEtf } from '@/lib/decision/tradeRecord';
+import { barAudit, comparisonAudit } from '@/lib/chart/audits';
 import type { Audit } from '@/lib/decision/provenance';
 
 /** Resolves a theme token to rgba(), which the chart library can parse (it rejects space-separated hsl). */
@@ -41,7 +42,7 @@ const SIZE_LABEL: Record<CandleSize, string> = { '5m': '5 min', '15m': '15 min',
 const TYPES: ChartType[] = ['candles', 'line', 'area', 'bars', 'heikin'];
 const INTRADAY_NA = "Intraday prices aren't available yet";
 const LINE_COLORS = ['--warning', '--cta', '--accent', '--primary', '--success', '--destructive'];
-const COMPARE_COLORS = ['#a855f7', '#14b8a6', '#f97316'];
+const COMPARE_TOKENS = ['--chart-compare-1', '--chart-compare-2', '--chart-compare-3'];
 const typeLabel = (k: ChartType, pro: boolean) => ({ candles: 'Candles', line: 'Line', area: 'Area', bars: pro ? 'OHLC bars' : 'Bars', heikin: pro ? 'Heikin-Ashi' : 'Smoothed candles' })[k];
 const scaleLabel = (s: ScaleMode) => ({ linear: 'Linear', log: 'Log', pct: '%' })[s];
 const num = (x: number | null | undefined, d = 2) => (x == null || !Number.isFinite(x) ? '—' : x.toFixed(d));
@@ -64,7 +65,7 @@ export function PriceStrip(props: Props) {
   return <Chart {...props} />;
 }
 
-type Pt = { x: number; y: number; price: number; index: number };
+type Pt = { x: number; y: number; price: number; index: number; time?: number };
 type Menu = { x: number; y: number; price: number } | null;
 
 function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor, level = 'intermediate', onPlanChange, bare, ticker = '', sector }: Props) {
@@ -85,6 +86,9 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
   const [authOpen, setAuthOpen] = useState(false);
   const [width, setWidth] = useState(800);
   const [mainVer, setMainVer] = useState(0);
+  const [eventsOpen, setEventsOpen] = useState(false);
+  const [visibleFrom, setVisibleFrom] = useState<number | null>(null);
+  const [compareOpen, setCompareOpen] = useState(false);
   const intraday = isIntraday(range);
   const intradayQ = useIntradayBars(ticker, intraday && !!ticker);
   const intradayNA = intradayQ.isError || (intradayQ.isSuccess && !intradayQ.data.length);
@@ -114,10 +118,16 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
   }, [intraday, intradayQ.data, daily, size]);
   const shown = useMemo(() => (settings.type === 'heikin' ? heikinAshi(base) : base), [base, settings.type]);
   const timeIndex = useMemo(() => new Map(base.map((b, i) => [b.time, i])), [base]);
-  const outputs = useMemo(() => settings.indicators.map(s => ({ spec: s, out: s.kind === 'vwap' && !intraday ? null : computeIndicator(s, base) })), [settings.indicators, base, intraday]);
+  const outputs = useMemo(() => settings.indicators.map(s => {
+    const inputBars = !intraday && (s.kind === 'sma' || s.kind === 'ema') ? daily : base;
+    const computed = s.kind === 'vwap' && !intraday ? null : computeIndicator(s, inputBars);
+    const indexes = base.map((b,i) => inputBars === base ? i : (i + 1 < base.length ? inputBars.findIndex(d => d.time >= base[i+1].time) - 1 : inputBars.length-1));
+    const out = computed && inputBars !== base ? { lines: Object.fromEntries(Object.entries(computed.lines).map(([k,a]) => [k,indexes.map(i => a[i] ?? null)])) } : computed;
+    return {spec:s,out,computed,inputBars,indexes};
+  }), [settings.indicators, base, daily, intraday]);
 
   const compareSyms = settings.compare;
-  const compareQ = useCompareBars(compareSyms, intraday ? nyParts(base[0]?.time * 1000 || Date.now()).date : base[0]?.label?.slice(0, 10), intraday ? new Date().toISOString().slice(0, 10) : base[base.length - 1]?.label?.slice(0, 10), intraday);
+  const compareQ = useCompareBars(compareSyms, intraday ? base[0]?.session : base[0]?.label?.slice(0, 10), intraday ? new Date().toISOString().slice(0, 10) : base[base.length - 1]?.label?.slice(0, 10), intraday);
   const compareBars = useMemo(() => {
     const out: Record<string, ChartBar[] | null> = {};
     for (const s of compareSyms) {
@@ -150,7 +160,7 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
       grid: { vertLines: { visible: false }, horzLines: { color: border } },
       crosshair: { mode: CrosshairMode.Normal },
       rightPriceScale: { borderColor: border },
-      timeScale: { borderColor: border, rightOffset: 4, timeVisible: true, secondsVisible: false },
+      timeScale: { borderColor: border, rightOffset: 4, lockVisibleTimeRangeOnResize: true, timeVisible: true, secondsVisible: false },
       handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true },
       handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true },
       kineticScroll: { touch: false, mouse: false },
@@ -187,7 +197,7 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
     for (const s of extraRef.current) chart.removeSeries(s);
     extraRef.current = [];
     const paneH = below.length ? Math.min(0.2, 0.5 / below.length) : 0;
-    mainRef.current.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: below.length ? paneH * below.length + 0.04 : 0.06 } });
+    mainRef.current.priceScale().applyOptions({ scaleMargins: { top: 0.1, bottom: below.length ? paneH * below.length + 0.04 : 0.06 } });
     const data = (arr: (number | null)[]) => base.flatMap((b, i) => arr[i] == null ? [] : [{ time: t(b.time), value: arr[i] as number }]);
     let colour = 0;
     outputs.forEach(({ spec, out }) => {
@@ -204,7 +214,7 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
         add(chart.addLineSeries({ ...opts, color: css('--cta'), lineWidth: 1 })).setData(data(out.lines.macd) as never);
         add(chart.addLineSeries({ ...opts, color: css('--warning'), lineWidth: 1 })).setData(data(out.lines.signal) as never);
       } else if (spec.kind === 'rsi') {
-        const r = add(chart.addLineSeries({ ...opts, color: '#a855f7', lineWidth: 1, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) }));
+        const r = add(chart.addLineSeries({ ...opts, color: css('--chart-compare-1'), lineWidth: 1, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) }));
         r.setData(data(out.lines.value) as never);
         for (const lvl of [70, 30]) r.createPriceLine({ price: lvl, color: css('--muted-foreground', 0.6), lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: String(lvl) });
       } else if (spec.kind === 'bb') {
@@ -213,7 +223,7 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
       } else {
         add(chart.addLineSeries({ ...opts, color: css(LINE_COLORS[colour++ % LINE_COLORS.length]), lineWidth: spec.kind === 'vwap' ? 2 : 1, autoscaleInfoProvider: () => null })).setData(data(out.lines.value) as never);
       }
-      if (pane >= 0) chart.priceScale(scaleId).applyOptions({ visible: false, scaleMargins: { top: 1 - paneH * (below.length - pane) + 0.02, bottom: paneH * (below.length - pane - 1) } });
+      if (pane >= 0) chart.priceScale(scaleId).applyOptions({ visible: false, scaleMargins: { top: 1 - paneH * (below.length - pane) + 0.02, bottom: paneH * (below.length - pane - 1) }, mode: PriceScaleMode.Normal });
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [outputs, base, mainVer]);
@@ -224,7 +234,7 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
     for (const s of compareRef.current) chart.removeSeries(s);
     compareRef.current = compareSyms.flatMap((sym, i) => {
       const bs = compareBars[sym]; if (!bs?.length) return [];
-      const s = chart.addLineSeries({ color: COMPARE_COLORS[i], lineWidth: 2, priceLineVisible: false, title: sym, lastValueVisible: true });
+      const s = chart.addLineSeries({ color: css(COMPARE_TOKENS[i]), lineWidth: 2, priceLineVisible: false, title: sym, lastValueVisible: true });
       s.setData(bs.map(b => ({ time: t(b.time), value: b.close })));
       return [s];
     });
@@ -253,6 +263,7 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
     if (!settings.events || !events.data) { s.setMarkers([]); return; }
     const marks: SeriesMarker<Time>[] = [];
     events.data.events.forEach((ev, n) => {
+      if (ev.date > (base[base.length-1]?.session ?? '')) return;
       const time = intraday ? base.find(b => b.session === ev.date)?.time ?? null : barTimeFor(ev.date, base);
       if (time == null || time > base[base.length - 1].time) return;
       const id = `ev-${n}`; eventMap.current.set(id, ev);
@@ -265,6 +276,8 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
   // Crosshair legend + marker clicks.
   useEffect(() => {
     const chart = chartRef.current; if (!chart) return;
+    const visible = () => { const r = chart.timeScale().getVisibleRange(); setVisibleFrom(r?.from as number ?? null); };
+    chart.timeScale().subscribeVisibleTimeRangeChange(visible); visible();
     const move = (p: { time?: Time }) => setHover(p.time == null ? null : timeIndex.get(p.time as number) ?? null);
     const click = (p: { hoveredObjectId?: unknown; point?: { x: number; y: number } }) => {
       const ev = p.hoveredObjectId ? eventMap.current.get(String(p.hoveredObjectId)) : undefined;
@@ -272,12 +285,12 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
       let mv: string | null = null;
       if (ev.kind === 'earnings') {
         const i = dailyClose.findIndex(b => b.date >= ev.date);
-        if (i > 0 && dailyClose[i + 1]) mv = `moved ${pctTxt(dailyClose[i + 1].close / dailyClose[i].close - 1)} the next session (close to close)`;
+        if (i >= 0 && dailyClose[i + 1]) mv = `moved ${pctTxt(dailyClose[i + 1].close / dailyClose[i].close - 1)} the next session (close to close)`;
       }
       setCard({ x: p.point.x, y: p.point.y, ev, move: mv });
     };
     chart.subscribeCrosshairMove(move as never); chart.subscribeClick(click as never);
-    return () => { chart.unsubscribeCrosshairMove(move as never); chart.unsubscribeClick(click as never); };
+    return () => { chart.unsubscribeCrosshairMove(move as never); chart.unsubscribeClick(click as never); chart.timeScale().unsubscribeVisibleTimeRangeChange(visible); };
   }, [timeIndex, dailyClose]);
 
   // Trade plan lines.
@@ -301,7 +314,8 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
     const pt = (e: PointerEvent): Pt | null => {
       const r = el.getBoundingClientRect(); const x = e.clientX - r.left, y = e.clientY - r.top;
       const p = mainRef.current?.coordinateToPrice(y); const idx = chart.timeScale().coordinateToLogical(x);
-      return p == null || idx == null ? null : { x, y, price: p, index: idx };
+      const bar = base[Math.max(0,Math.min(base.length-1,Math.round(idx ?? 0)))];
+      return p == null || idx == null ? null : { x, y, price: p, index: idx, time: bar?.time };
     };
     const lock = (on: boolean) => chart.applyOptions({ handleScroll: { pressedMouseMove: !on, horzTouchDrag: !on }, handleScale: { axisPressedMouseMove: !on, mouseWheel: true, pinch: true } });
     const down = (e: PointerEvent) => {
@@ -344,7 +358,7 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
     };
     el.addEventListener('pointerdown', down, true); el.addEventListener('pointermove', move, true); el.addEventListener('pointerup', up, true); el.addEventListener('pointercancel', up, true); el.addEventListener('contextmenu', ctx);
     return () => { el.removeEventListener('pointerdown', down, true); el.removeEventListener('pointermove', move, true); el.removeEventListener('pointerup', up, true); el.removeEventListener('pointercancel', up, true); el.removeEventListener('contextmenu', ctx); };
-  }, [goal]);
+  }, [goal, base]);
 
   // Expanded overlay: lock page scroll; F toggles from anywhere on the page, Esc closes.
   useEffect(() => {
@@ -355,13 +369,13 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (e.metaKey || e.ctrlKey || e.altKey || el?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
+      if (e.defaultPrevented || indOpen || audit || authOpen || e.metaKey || e.ctrlKey || e.altKey || el?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
       if (e.key === 'f' || e.key === 'F') { e.preventDefault(); setExpanded(v => !v); }
       else if (e.key === 'Escape') { setMenu(null); setCard(null); if (ruler || measuring) { setRuler(null); setMeasuring(false); } else setExpanded(false); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [ruler, measuring]);
+  }, [ruler, measuring, indOpen, audit, authOpen]);
 
   const chartKeys = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const ts = chartRef.current?.timeScale(); if (!ts) return;
@@ -377,12 +391,12 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
     const chart = chartRef.current; if (!chart) return;
     const shot = chart.takeScreenshot();
     const c = document.createElement('canvas'); c.width = shot.width; c.height = shot.height + 64;
-    const g = c.getContext('2d')!; const dark = document.documentElement.classList.contains('dark');
-    g.fillStyle = dark ? '#0b1220' : '#ffffff'; g.fillRect(0, 0, c.width, c.height);
-    g.fillStyle = dark ? '#e2e8f0' : '#0f172a'; g.font = '600 16px system-ui, sans-serif';
+    const g = c.getContext('2d'); if (!g) return; 
+    g.fillStyle = css('--background'); g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = css('--foreground'); g.font = '600 16px system-ui, sans-serif';
     g.fillText(`${ticker} · ${range === 'SINCE' ? 'Since buy' : range} · ${SIZE_LABEL[size]} · ${typeLabel(settings.type, pro)}`, 12, 24);
     g.drawImage(shot, 0, 36);
-    g.font = '12px system-ui, sans-serif'; g.fillStyle = dark ? '#94a3b8' : '#475569';
+    g.font = '12px system-ui, sans-serif'; g.fillStyle = css('--muted-foreground');
     g.fillText(`Prices: Polygon.io · through ${base[base.length - 1]?.label ?? '—'} · Charts by TradingView`, 12, c.height - 10);
     const a = document.createElement('a'); a.download = `${ticker}-${range}-${size}.png`; a.href = c.toDataURL('image/png'); a.click();
   };
@@ -420,7 +434,7 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
   const r3m = metrics.return_3m.value, r1y = metrics.return_1y.value;
   const summary = priceSummary(r3m, r1y, price ?? verified[verified.length - 1]?.close ?? null, metrics.sma50.value).replace(/\bUp\b/g, 'Rising').replace(/\bDown\b/g, 'Falling');
   const showRuler = ruler && Math.abs(ruler.a.x - ruler.b.x) + Math.abs(ruler.a.y - ruler.b.y) > 4 ? { ...ruler, m: measure(ruler.a, ruler.b) } : null;
-  const wide = width >= 900;
+  const wide = width >= 1180;
   const pill = (active: boolean) => cn('h-8 min-w-[36px] rounded-md px-2 text-xs font-medium', FOCUS, active ? SELECTED : UNSELECTED);
   const iconBtn = cn('h-8 w-8 shrink-0 p-0', FOCUS);
   const rangeName = (r: ChartRange) => (r === 'SINCE' ? 'Since buy' : r === 'MAX' ? 'Max' : r);
@@ -436,7 +450,7 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
   const sizeMenu = radioMenu('Candle size', size, SIZES, v => SIZE_LABEL[v], setSize, v => INTRADAY_SIZES.includes(v) && intradayNA);
   const typeMenu = radioMenu('Chart type', settings.type, TYPES, v => typeLabel(v, pro), v => set({ type: v }));
   const compareDefaults = [...new Set(['SPY', sectorFund, peer.data].filter((s): s is string => !!s && s !== ticker))];
-  const ComparePop = <Popover><PopoverTrigger asChild><Button variant="outline" size="sm" className={cn('h-8 px-2 text-xs', FOCUS, compareSyms.length && SELECTED)}>Compare{compareSyms.length ? ` · ${compareSyms.length}` : ''}</Button></PopoverTrigger>
+  const ComparePop = <Popover open={compareOpen} onOpenChange={setCompareOpen}><PopoverTrigger asChild><Button variant="outline" size="sm" className={cn('h-8 px-2 text-xs', FOCUS, compareSyms.length && SELECTED)}>Compare{compareSyms.length ? ` · ${compareSyms.length}` : ''}</Button></PopoverTrigger>
     <PopoverContent className="w-72 space-y-3" align="start">
       <p className="text-sm font-semibold">Compare as % change</p>
       <div className="flex flex-wrap gap-2">{compareDefaults.map(s => <Button key={s} variant="outline" size="sm" className={cn('h-8 text-xs', compareSyms.includes(s) ? SELECTED : UNSELECTED)} aria-pressed={compareSyms.includes(s)} onClick={() => toggleCompare(s)}>{s}{s === sectorFund ? ' · sector' : s === peer.data ? ' · peer' : s === 'SPY' ? ' · market' : ''}</Button>)}</div>
@@ -469,14 +483,17 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
           <Tooltip><TooltipTrigger asChild><Button variant="outline" className={iconBtn} aria-label="Auto-fit" onClick={autoFit}><Maximize2 className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent>Auto-fit</TooltipContent></Tooltip>
           <Tooltip><TooltipTrigger asChild><Button variant="outline" className={iconBtn} aria-label="Download chart image" onClick={snapshot}><Camera className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent>Download as PNG</TooltipContent></Tooltip>
         </>}
+        {!wide && <span className="hidden">{ComparePop}</span>}
         {!wide && <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm" className={cn('h-8 gap-1 px-2 text-xs', FOCUS)} aria-label="More chart tools"><MoreHorizontal className="h-4 w-4" />More</Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="max-h-[70dvh] w-60 overflow-auto">
             {width < 480 && <><DropdownMenuLabel>Chart type</DropdownMenuLabel><DropdownMenuRadioGroup value={settings.type} onValueChange={v => set({ type: v as ChartType })}>{TYPES.map(k => <DropdownMenuRadioItem key={k} value={k}>{typeLabel(k, pro)}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup><DropdownMenuSeparator /></>}
             <DropdownMenuLabel>Scale</DropdownMenuLabel><DropdownMenuRadioGroup value={settings.scale} onValueChange={v => set({ scale: v as ScaleMode })}>{(['linear', 'log', 'pct'] as ScaleMode[]).map(k => <DropdownMenuRadioItem key={k} value={k}>{scaleLabel(k)}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup>
             <DropdownMenuSeparator /><DropdownMenuLabel>Compare as % change</DropdownMenuLabel>
             {compareDefaults.map(s => <DropdownMenuCheckboxItem key={s} checked={compareSyms.includes(s)} onCheckedChange={() => toggleCompare(s)} onSelect={e => e.preventDefault()}>{s}{s === sectorFund ? ' · sector' : s === peer.data ? ' · peer' : ' · market'}</DropdownMenuCheckboxItem>)}
+            <DropdownMenuItem onSelect={() => setCompareOpen(true)}>Add another symbol…</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuCheckboxItem checked={settings.events} onCheckedChange={v => set({ events: !!v })}>Events</DropdownMenuCheckboxItem>
+            <DropdownMenuItem onSelect={() => setEventsOpen(true)}>Event details…</DropdownMenuItem>
             <DropdownMenuCheckboxItem checked={measuring} onCheckedChange={v => { setMeasuring(!!v); setRuler(null); }}>Measure</DropdownMenuCheckboxItem>
             <DropdownMenuItem onSelect={autoFit}>Auto-fit</DropdownMenuItem>
             <DropdownMenuItem onSelect={snapshot}>Download as PNG</DropdownMenuItem>
@@ -486,38 +503,38 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
         </Button>
       </div>
 
-      <div className={cn('relative min-w-0 flex-1', expanded ? 'min-h-0' : goal === 'trade' ? 'min-h-[380px]' : 'min-h-[300px]')}>
+      <div className={cn('relative min-w-0 flex-1', expanded ? 'min-h-0' : goal === 'trade' ? 'min-h-[420px]' : 'min-h-[340px]')}>
         <div ref={boxRef} tabIndex={0} onKeyDown={chartKeys} data-testid="candle-chart" role="img"
           aria-label={`${typeLabel(settings.type, pro)} price chart. ${summary}${tradePrices ? `. Buy at ${tradePrices.entry.toFixed(2)}, Sell if ${tradePrices.stop.toFixed(2)}, Take profit ${tradePrices.target.toFixed(2)}${floor != null ? `, Floor ${floor.toFixed(2)}` : ''}` : ''}. Arrow keys pan, plus and minus zoom, Home jumps to latest, F expands.`}
           className={cn('absolute inset-0 rounded-md', FOCUS, measuring && 'cursor-crosshair')} />
         {intraday && intradayQ.isLoading && <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">Loading intraday prices…</div>}
         {/* Legend */}
-        <div className="pointer-events-none absolute left-1 top-1 z-10 max-w-[calc(100%-70px)] space-y-0.5 rounded-md bg-background/80 px-2 py-1 text-xs leading-5 backdrop-blur-sm" data-testid="chart-legend">
-          <p className="tabular-nums text-foreground"><span className="font-semibold">{bar?.label ?? '—'}</span>{' '}
+        <div className="pointer-events-none absolute left-1 top-1 z-10 max-w-[calc(100%_-_70px)] space-y-0.5 rounded-md bg-background/80 px-2 py-1 text-xs leading-5 backdrop-blur-sm" data-testid="chart-legend">
+          <Button variant="ghost" type="button" onClick={() => setAudit({title: settings.type === 'heikin' ? 'Smoothed candles' : 'Price bars', audit:barAudit(base,shown,idx,settings.type === 'heikin')})} className={cn("pointer-events-auto h-auto whitespace-normal p-0 block text-left tabular-nums text-foreground",FOCUS)} aria-label="Check the math: price bars"><span className="font-semibold">{bar?.label ?? '—'}</span>{' '}
             <span className="text-muted-foreground">O</span> {num(bar?.open)} <span className="text-muted-foreground">H</span> {num(bar?.high)} <span className="text-muted-foreground">L</span> {num(bar?.low)} <span className="text-muted-foreground">C</span> {num(bar?.close)}{' '}
             <span className={cn(bar && prev && bar.close >= prev.close ? 'text-success' : 'text-destructive')}>{bar && prev ? pctTxt(bar.close / prev.close - 1) : '—'}</span>{' '}
-            <span className="text-muted-foreground">Vol</span> {vol(bar?.volume)}</p>
-          {outputs.map(({ spec, out }) => <LegendRow key={spec.id} spec={spec} out={out} idx={idx} pro={pro} onRemove={() => removeIndicator(spec.id)}
-            onAudit={() => out && setAudit({ title: indicatorName(spec, pro), audit: indicatorAudit(spec, base, idx, out, pro) })} />)}
+            <span className="text-muted-foreground">Vol</span> {vol(bar?.volume)}</Button>
+          {outputs.map(({ spec, out, computed, inputBars, indexes }) => <LegendRow key={spec.id} spec={spec} out={out} idx={idx} pro={pro} compact={width < 480} onRemove={() => removeIndicator(spec.id)}
+            onAudit={() => out && setAudit({ title: indicatorName(spec, pro), audit: indicatorAudit(spec, inputBars, indexes[idx], computed ?? out, pro) })} />)}
           {compareSyms.map((s, i) => {
             const bs = compareBars[s];
-            return <p key={s} className="pointer-events-auto flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: COMPARE_COLORS[i] }} aria-hidden /><span>{s}</span>
-              <span className="text-muted-foreground">{bs === null ? '— · Not available yet' : compareQ.isLoading ? 'loading…' : '% change in view'}</span>
-              <button type="button" className={cn('rounded p-0.5 text-muted-foreground hover:text-foreground', FOCUS)} aria-label={`Remove ${s}`} onClick={() => toggleCompare(s)}><X className="h-3 w-3" /></button></p>;
+            return <p key={s} className="pointer-events-auto flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: css(COMPARE_TOKENS[i]) }} aria-hidden /><span>{s}</span>
+              <Button variant="ghost" type="button" className={cn('h-auto rounded p-0 tabular-nums hover:underline',FOCUS)} onClick={() => bs?.length && setAudit({title:`${s} comparison`,audit:comparisonAudit(s,bs,visibleFrom ?? base[0]?.time,base[idx]?.time).audit})}>{bs === null || !bs?.length && !compareQ.isLoading ? '— · Not available yet' : compareQ.isLoading ? 'loading…' : comparisonAudit(s,bs ?? [],visibleFrom ?? base[0]?.time,base[idx]?.time).result}</Button>
+              <Button variant="ghost" type="button" className={cn('h-auto rounded p-0.5 text-muted-foreground hover:text-foreground', FOCUS)} aria-label={`Remove ${s}`} onClick={() => toggleCompare(s)}><X className="h-3 w-3" /></Button></p>;
           })}
         </div>
         {showRuler && <>
           <div className="pointer-events-none absolute z-10 border border-cta bg-cta/10" style={{ left: Math.min(showRuler.a.x, showRuler.b.x), top: Math.min(showRuler.a.y, showRuler.b.y), width: Math.abs(showRuler.a.x - showRuler.b.x), height: Math.abs(showRuler.a.y - showRuler.b.y) }} />
-          <div role="status" className="pointer-events-none absolute z-20 rounded-md border border-border bg-popover px-2 py-1 text-xs tabular-nums shadow" style={{ left: Math.min(showRuler.b.x + 8, width - 180), top: Math.max(0, showRuler.b.y - 40) }}>
-            {showRuler.m.change >= 0 ? '+' : '−'}${Math.abs(showRuler.m.change).toFixed(2)} · {pctTxt(showRuler.m.pct)} · {showRuler.m.bars} bars{size === 'D' ? ` (${showRuler.m.bars} trading days)` : ''}
+          <div role="status" className="absolute z-20 rounded-md border border-border bg-popover px-2 py-1 text-xs tabular-nums shadow" style={{ left: Math.min(showRuler.b.x + 8, width - 180), top: Math.max(0, showRuler.b.y - 40) }}>
+            <Button variant="ghost" className="h-auto p-0 text-xs" aria-label="Check the math: measurement" onClick={() => setAudit({title:'Measurement',audit:{result:`$${showRuler.m.change.toFixed(2)} · ${pctTxt(showRuler.m.pct)} · ${showRuler.m.bars} bars`,rule:'A measured move between two chart coordinates, not a forecast.',method:'Price change = end − start; percent = (end / start − 1) × 100; bars = difference between rounded bar indices; days = elapsed seconds / 86400.',verify:'Recompute from the two selected points.',methodVersion:'chart-measure-v1',computedAt:new Date().toISOString(),steps:[{label:'Start price',value:String(showRuler.a.price),kind:'user',source:'Your ruler point',asOf:base[Math.round(showRuler.a.index)]?.label},{label:'End price',value:String(showRuler.b.price),kind:'user',source:'Your ruler point',asOf:base[Math.round(showRuler.b.index)]?.label},{label:'Bars',value:String(showRuler.m.bars),kind:'calculated',source:`Rounded indices ${Math.round(showRuler.b.index)} and ${Math.round(showRuler.a.index)}`},{label:'Days',value:String(showRuler.m.days ?? '—'),kind:'calculated',source:'Elapsed chart time / 86400'}]}})}>{showRuler.m.change >= 0 ? '+' : '−'}${Math.abs(showRuler.m.change).toFixed(2)} · {pctTxt(showRuler.m.pct)} · {showRuler.m.bars} bars{showRuler.m.days != null ? ` · ${showRuler.m.days.toFixed(1)} calendar days` : ''}</Button>
           </div></>}
         {menu && <div role="menu" aria-label={`Actions at $${menu.price.toFixed(2)}`} className="absolute z-30 w-56 rounded-md border border-border bg-popover p-1 text-sm shadow-lg" style={{ left: Math.min(menu.x, width - 230), top: menu.y }}>
-          <button role="menuitem" autoFocus className={cn('flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-secondary', FOCUS)} onClick={() => alertAt(menu.price)}><Bell className="h-4 w-4" />Alert me at ${menu.price.toFixed(2)}</button>
-          {goal === 'trade' && tradePrices && onPlanChange && (['entry', 'stop', 'target'] as const).map(k => <button key={k} role="menuitem" className={cn('w-full rounded px-2 py-1.5 text-left hover:bg-secondary', FOCUS)} onClick={() => setPlan(k, menu.price)}>Set as {k === 'entry' ? L({ level }, 'Buy at', 'Entry') : k === 'stop' ? L({ level }, 'Sell if', 'Stop') : L({ level }, 'Take profit', 'Target')}</button>)}
-          <button role="menuitem" className={cn('w-full rounded px-2 py-1.5 text-left text-muted-foreground hover:bg-secondary', FOCUS)} onClick={() => setMenu(null)}>Cancel</button>
+          <Button variant="ghost" role="menuitem" autoFocus className={cn('h-auto flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-secondary', FOCUS)} onClick={() => alertAt(menu.price)}><Bell className="h-4 w-4" />Alert me at ${menu.price.toFixed(2)}</Button>
+          {goal === 'trade' && tradePrices && onPlanChange && (['entry', 'stop', 'target'] as const).map(k => <Button variant="ghost" key={k} role="menuitem" className={cn('h-auto w-full rounded px-2 py-1.5 text-left hover:bg-secondary', FOCUS)} onClick={() => setPlan(k, menu.price)}>Set as {k === 'entry' ? L({ level }, 'Buy at', 'Entry') : k === 'stop' ? L({ level }, 'Sell if', 'Stop') : L({ level }, 'Take profit', 'Target')}</Button>)}
+          <Button variant="ghost" role="menuitem" className={cn('h-auto w-full rounded px-2 py-1.5 text-left text-muted-foreground hover:bg-secondary', FOCUS)} onClick={() => setMenu(null)}>Cancel</Button>
         </div>}
         {card && <div role="dialog" aria-label="Event details" className="absolute z-30 w-64 rounded-md border border-border bg-popover p-3 text-sm shadow-lg" style={{ left: Math.min(card.x, width - 270), top: Math.max(0, card.y - 90) }}>
-          <div className="flex items-start justify-between gap-2"><p className="font-semibold">{card.ev.kind === 'alert' && <Bell className="mr-1 inline h-4 w-4" />}{card.ev.text}</p><button aria-label="Close" className={cn('rounded p-0.5', FOCUS)} onClick={() => setCard(null)}><X className="h-4 w-4" /></button></div>
+          <div className="flex items-start justify-between gap-2"><p className="font-semibold">{card.ev.kind === 'alert' && <Bell className="mr-1 inline h-4 w-4" />}{card.ev.text}</p><Button variant="ghost" aria-label="Close" className={cn('h-auto rounded p-0.5', FOCUS)} onClick={() => setCard(null)}><X className="h-4 w-4" /></Button></div>
           <p className="text-xs text-muted-foreground">{closeDay(card.ev.date)}{card.move ? ` · ${card.move}` : ''}</p>
           <p className="mt-1 text-xs text-muted-foreground">Source: {card.ev.source}{card.ev.kind === 'earnings' ? ' · Prices: Polygon.io daily closes' : ''}</p>
         </div>}
@@ -527,9 +544,12 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
         Prices: Polygon.io · {SIZE_LABEL[size].toLowerCase()}{intraday ? ', regular session, New York time' : `, through ${closeDay(rawBars[rawBars.length - 1]?.date)} close`}{ignored.length && !intraday ? ` · ${ignored.length} bad price bar${ignored.length > 1 ? 's' : ''} ignored` : ''}
         {settings.events && events.data && !events.data.actionsAvailable ? ' · Dividends and splits: — · Not available yet' : ''}
         {goal === 'trade' && tradePrices ? ' · Drag the Buy, Sell-if and Take-profit lines to change your plan.' : ''}
-        {' · Right-click or long-press a price for alerts · '}<a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">Charts by TradingView</a>
+        {settings.type === 'heikin' ? ' · Smoothed candles are calculated, not tradeable prices' : ''}{compareSyms.length ? ' · Scale: % from first visible bar' : ''}{' · '}<Button variant="link" size="sm" className="h-auto p-0 text-xs text-muted-foreground" onClick={() => setEventsOpen(true)}>Event details</Button>{' · '}<a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">Charts by TradingView</a>
       </p>
 
+      <Dialog open={eventsOpen} onOpenChange={setEventsOpen}><DialogContent className="max-h-[85dvh] max-w-md overflow-auto"><DialogTitle>Chart events</DialogTitle><DialogDescription>Recorded events only. Prices are daily closes, not trade fills.</DialogDescription>
+        {!events.data?.events.length ? <p className="text-sm text-muted-foreground">— · Not available yet</p> : <ul className="divide-y divide-border">{events.data.events.filter(e => base.some(b => b.session === e.date) || barTimeFor(e.date,base) != null && e.date <= (base[base.length-1]?.label ?? '')).sort((a,b) => b.date.localeCompare(a.date)).map((ev,i) => <li key={i} className="py-2"><Button variant="ghost" className="h-auto w-full whitespace-normal justify-start text-left" onClick={() => {setEventsOpen(false); const index=dailyClose.findIndex(b => b.date>=ev.date);const next=dailyClose[index+1];setCard({x:30,y:160,ev,move:ev.kind==='earnings' && index>=0 && next ? `moved ${pctTxt(next.close/dailyClose[index].close-1)} the next session (close to close)` : null});}}>{ev.kind==='alert' && <Bell className="mr-2 h-4 w-4 shrink-0"/>}{ev.text} · {closeDay(ev.date)}</Button><p className="px-4 text-xs text-muted-foreground">{ev.source}</p></li>)}</ul>}
+      </DialogContent></Dialog>
       <IndicatorDialog open={indOpen} onOpenChange={setIndOpen} active={settings.indicators} pro={pro} intraday={intraday} onAdd={addIndicator} onRemove={removeIndicator} />
       <MathDialog ticker={ticker} title={audit?.title ?? ''} audit={audit?.audit ?? null} onClose={() => setAudit(null)} />
       <AuthGateDialog open={authOpen} onOpenChange={setAuthOpen} />
@@ -538,15 +558,15 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
   );
 }
 
-function LegendRow({ spec, out, idx, pro, onRemove, onAudit }: { spec: IndicatorSpec; out: IndicatorOutput | null; idx: number; pro: boolean; onRemove: () => void; onAudit: () => void }) {
+function LegendRow({ spec, out, idx, pro, compact, onRemove, onAudit }: { spec: IndicatorSpec; out: IndicatorOutput | null; idx: number; pro: boolean; compact?: boolean; onRemove: () => void; onAudit: () => void }) {
   const info = INDICATORS[spec.kind];
   const vals = out ? Object.entries(out.lines).map(([k, arr]) => (k === 'value' ? '' : `${k} `) + (spec.kind === 'volume' ? vol(arr[idx]) : num(arr[idx]))).join(' · ') : '— · Not available yet (intraday only)';
   return (
     <p className="pointer-events-auto flex items-center gap-1">
-      <Tooltip><TooltipTrigger asChild><span className="cursor-help text-muted-foreground underline decoration-dotted underline-offset-2" tabIndex={0}>{indicatorName(spec, pro)}</span></TooltipTrigger>
+      <Tooltip><TooltipTrigger asChild><span className="cursor-help text-muted-foreground underline decoration-dotted underline-offset-2" tabIndex={0}>{compact ? `${info.pro}${spec.length ? ` ${spec.length}` : ''}` : indicatorName(spec, pro)}</span></TooltipTrigger>
         <TooltipContent className="max-w-xs text-xs">{info.explain}</TooltipContent></Tooltip>
-      <button type="button" disabled={!out} onClick={onAudit} className={cn('rounded px-0.5 tabular-nums text-foreground underline-offset-2 hover:underline disabled:no-underline', FOCUS)} aria-label={`Check the math: ${indicatorName(spec, pro)} ${vals}`}>{vals}</button>
-      <button type="button" onClick={onRemove} className={cn('rounded p-0.5 text-muted-foreground hover:text-foreground', FOCUS)} aria-label={`Remove ${indicatorName(spec, pro)}`}><X className="h-3 w-3" /></button>
+      <Button variant="ghost" type="button" disabled={!out} onClick={onAudit} className={cn('h-auto rounded px-0.5 tabular-nums text-foreground underline-offset-2 hover:underline disabled:no-underline', FOCUS)} aria-label={`Check the math: ${indicatorName(spec, pro)} ${vals}`}>{vals}</Button>
+      <Button variant="ghost" type="button" onClick={onRemove} className={cn('h-auto rounded p-0.5 text-muted-foreground hover:text-foreground', FOCUS)} aria-label={`Remove ${indicatorName(spec, pro)}`}><X className="h-3 w-3" /></Button>
     </p>
   );
 }
@@ -561,7 +581,7 @@ function IndicatorDialog({ open, onOpenChange, active, pro, intraday, onAdd, onR
       <DialogContent className="max-h-[90dvh] max-w-xl overflow-auto">
         <DialogTitle>Indicators</DialogTitle>
         <DialogDescription>{active.length} of {MAX_INDICATORS} on the chart. Each value in the legend opens Check the math.</DialogDescription>
-        {active.length > 0 && <div className="flex flex-wrap gap-2">{active.map(s => <span key={s.id} className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs">{indicatorName(s, pro)}<button aria-label={`Remove ${indicatorName(s, pro)}`} className={cn('rounded', FOCUS)} onClick={() => onRemove(s.id)}><X className="h-3 w-3" /></button></span>)}</div>}
+        {active.length > 0 && <div className="flex flex-wrap gap-2">{active.map(s => <span key={s.id} className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs">{indicatorName(s, pro)}<Button variant="ghost" aria-label={`Remove ${indicatorName(s, pro)}`} className={cn('h-auto rounded p-0', FOCUS)} onClick={() => onRemove(s.id)}><X className="h-3 w-3" /></Button></span>)}</div>}
         <div className="relative"><Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" /><Input value={q} onChange={e => setQ(e.target.value)} placeholder="Search indicators" aria-label="Search indicators" className="pl-8" /></div>
         <ul className="space-y-3">
           {kinds.map(k => { const i = INDICATORS[k]; return (

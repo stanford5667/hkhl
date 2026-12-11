@@ -14,13 +14,13 @@ export function sanitizeSettings(raw: unknown): ChartSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<ChartSettings>;
   const d = DEFAULT_CHART_SETTINGS;
   const indicators = Array.isArray(r.indicators)
-    ? r.indicators.filter(i => i && i.kind in INDICATORS).map(i => ({ id: String(i.id ?? i.kind), kind: i.kind, ...(i.length ? { length: Math.min(500, Math.max(2, Math.round(Number(i.length)))) } : {}) })).slice(0, MAX_INDICATORS)
+    ? r.indicators.filter(i => i && typeof i === 'object' && Object.prototype.hasOwnProperty.call(INDICATORS, i.kind)).map(i => ({ id: String(i.id ?? i.kind), kind: i.kind, ...(Number.isFinite(Number(i.length)) && Number(i.length) > 0 ? { length: Math.min(500, Math.max(2, Math.round(Number(i.length)))) } : {}) })).slice(0, MAX_INDICATORS)
     : d.indicators;
   return {
     type: (['candles', 'line', 'area', 'bars', 'heikin'] as const).includes(r.type as ChartType) ? r.type as ChartType : d.type,
     scale: (['linear', 'log', 'pct'] as const).includes(r.scale as ScaleMode) ? r.scale as ScaleMode : d.scale,
     events: typeof r.events === 'boolean' ? r.events : d.events,
-    compare: Array.isArray(r.compare) ? r.compare.filter(s => typeof s === 'string' && /^[A-Z.\-]{1,10}$/.test(s)).slice(0, 3) : [],
+    compare: Array.isArray(r.compare) ? [...new Set(r.compare.filter(s => typeof s === 'string' && /^[A-Z.\-]{1,10}$/.test(s)))].slice(0, 3) : [],
     indicators,
   };
 }

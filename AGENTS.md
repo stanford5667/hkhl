@@ -54,3 +54,8 @@
 - Stock My portfolio combines sized holding lots with open journal lots in pure `myPortfolio.ts`, sharing Portfolio impact's batched closes; panel diagnostics explicitly use invested-money denominators without changing purchase gates.
 - Portfolio sheets cover navigation while nested dialogs rise above them through scoped CSS; account totals require complete share/close coverage and an entered cash balance.
 - `/portfolio` and stock portfolio commands use the shared MyPortfolioPanel in full-page mode, retaining the viewed ticker in `?stock=`; one view keeps holdings, cash, rules and audit arithmetic consistent.
+
+- Stock chart tools stay on lightweight-charts v4; dedicated overlay scales form synchronized lower indicator panels without breaking the existing chart workspaces.
+- Stock chart indicator formulas reuse `lib/charting/indicators` through pure `lib/chart/indicators`; audits export the same input history, and smoothing uses Wilder averages so RSI remains reproducible.
+- Stock-only chart fetching lives in `useStockChartData`, separate from the existing dashboard hook; it uses verified Polygon aggregates without synthetic fallback.
+- Chart preference writes are serialized and update only chart settings; independent `price_level` alerts survive trade-decision saves and reuse the daily alert checker.

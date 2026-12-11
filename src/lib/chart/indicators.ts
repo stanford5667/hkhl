@@ -38,10 +38,12 @@ export interface IndicatorOutput { lines: Record<string, (number | null)[]> }
 
 /** Session-anchored VWAP: Σ(typical price × volume) ÷ Σ volume, reset when the session changes. */
 export function vwap(bars: ChartBar[]): (number | null)[] {
-  let pv = 0, vol = 0, session: string | undefined;
+  let pv = 0, vol = 0, missing = false, session: string | undefined;
   return bars.map(b => {
-    if (b.session !== session) { pv = 0; vol = 0; session = b.session; }
-    if (b.volume == null || b.volume <= 0) return vol > 0 ? pv / vol : null;
+    if (b.session !== session) { pv = 0; vol = 0; missing = false; session = b.session; }
+    if (b.volume == null) missing = true;
+    if (missing) return null;
+    if (b.volume === 0) return vol > 0 ? pv / vol : null;
     pv += ((b.high + b.low + b.close) / 3) * b.volume; vol += b.volume;
     return pv / vol;
   });
@@ -81,7 +83,8 @@ export function indicatorAudit(spec: IndicatorSpec, bars: ChartBar[], i: number,
   const at = bars[i];
   const window = spec.kind === 'macd' ? 35 : spec.kind === 'vwap' ? bars.filter(b => b.session === at?.session).length : spec.kind === 'rsi' ? n + 1 : Math.max(n, 1);
   const from = Math.max(0, i - window + 1);
-  const used = spec.kind === 'vwap' ? bars.slice(0, i + 1).filter(b => b.session === at?.session) : bars.slice(from, i + 1);
+  const smoothed = ['ema', 'rsi', 'macd'].includes(spec.kind);
+  const used = spec.kind === 'vwap' ? bars.slice(0, i + 1).filter(b => b.session === at?.session) : bars.slice(smoothed ? 0 : from, i + 1);
   const value = Object.entries(out.lines).map(([k, arr]) => `${k === 'value' ? name : k} ${fmt(arr[i], spec.kind === 'volume' ? 0 : 2)}`).join(' · ');
   const formula: Record<IndicatorKind, string> = {
     sma: `Sum of the last ${n} closes ÷ ${n}`,
@@ -95,7 +98,7 @@ export function indicatorAudit(spec: IndicatorSpec, bars: ChartBar[], i: number,
   const steps: AuditStep[] = [
     { label: 'Bar', value: at?.label ?? '—', kind: 'provider', source, asOf: at?.label },
     { label: 'Period', value: spec.kind === 'bb' ? '20 bars, 2 standard deviations' : spec.kind === 'macd' ? '12, 26, 9 bars' : spec.kind === 'vwap' ? 'Current session' : spec.kind === 'volume' ? '1 bar' : `${n} bars`, kind: 'user', source: 'Your chart settings' },
-    { label: 'Inputs used', value: `${used.length} bars, ${used[0]?.label ?? '—'} to ${at?.label ?? '—'}${spec.kind === 'rsi' || spec.kind === 'macd' || spec.kind === 'ema' ? ' (shown; smoothing also uses all earlier bars on the chart)' : ''}`, kind: 'provider', source, asOf: at?.label },
+    { label: 'Inputs used', value: `${used.length} bars, ${used[0]?.label ?? '—'} to ${at?.label ?? '—'}${smoothed ? ' (complete smoothing inputs, from the first seed)' : ''}`, kind: 'provider', source, asOf: at?.label },
     { label: 'Formula', value: formula[spec.kind], kind: 'calculated', source: 'Asset Labs chart math', formula: formula[spec.kind] },
     { label: 'Result', value, kind: 'calculated', source: 'Asset Labs chart math', asOf: at?.label },
   ];
@@ -108,9 +111,9 @@ export function indicatorAudit(spec: IndicatorSpec, bars: ChartBar[], i: number,
 }
 
 /** Ruler between two points: price change, % change and bar count. */
-export function measure(a: { price: number; index: number }, b: { price: number; index: number }) {
+export function measure(a: { price: number; index: number; time?: number }, b: { price: number; index: number; time?: number }) {
   const change = b.price - a.price;
-  return { change, pct: a.price ? change / a.price : null, bars: Math.abs(Math.round(b.index - a.index)) };
+  return { change, pct: a.price ? change / a.price : null, bars: Math.abs(Math.round(b.index) - Math.round(a.index)), days: a.time == null || b.time == null ? null : Math.abs(b.time - a.time) / 86400 };
 }
 
 /** % change of each close from the first close in view. */
