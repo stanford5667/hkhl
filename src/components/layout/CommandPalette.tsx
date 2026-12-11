@@ -226,7 +226,7 @@ export function CommandDialog({ open, onOpenChange }: CommandDialogProps) {
               onSelect={() => runCommand(() => navigate("/portfolio"))}
             >
               <Building2 className="mr-2 h-4 w-4 text-muted-foreground" />
-              <span>Portfolio</span>
+              <span>Investments</span>
               <span className="ml-auto text-xs text-muted-foreground">Your Assets</span>
             </CommandItem>
             <CommandItem 

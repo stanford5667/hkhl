@@ -127,7 +127,7 @@ export function StockCommandBar({
           </CommandGroup>
           <CommandGroup heading="Decide">
             <CommandItem onSelect={() => run(() => stockCommand('portfolio'))}>
-              Open my portfolio
+              Open investments
             </CommandItem>
             <CommandItem onSelect={() => action("audit")}>
               Open Check the math

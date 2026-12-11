@@ -26,7 +26,7 @@ const pageMetadata: Record<string, { title: string; subtitle: string; parent?: {
   "/documents": { title: "Data Room", subtitle: "All your deal documents in one place" },
   "/settings": { title: "Settings", subtitle: "Customize your workspace" },
   "/pipeline": { title: "Pipeline", subtitle: "Manage your active deals" },
-  "/portfolio": { title: "Portfolio", subtitle: "Monitor your investments" },
+  "/portfolio": { title: "Investments", subtitle: "Monitor your investments" },
 };
 
 // Mock notification count

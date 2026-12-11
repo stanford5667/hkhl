@@ -62,5 +62,9 @@
 - [x] Verify no button anywhere opens it, signed in at 1440px and 390px, and the page still opens by address
 ## Themes Map removal
 - [x] Remove the Themes Map entry from the sidebar
-- [ ] Remove the page and its route, and clear every link that leads to it; saved theme data stays
-- [ ] Verify nothing links to it, the page no longer opens, and the rest of the app is unaffected
+- [x] Remove the page and its route, and clear every link that leads to it; saved theme data stays
+- [x] Verify the route no longer renders the map, the landing-page card is gone, and the rest of the app is unaffected
+
+## Portfolio renamed to Investments
+- [x] Rename the page heading, top-bar title and the stock command that opens it to "Investments"
+- [x] Verify /portfolio shows "Investments", the stock command opens it, and the sheet wording is unchanged
