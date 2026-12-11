@@ -1326,7 +1326,7 @@ export default function PortfolioVisualizer() {
               <span className="text-sm font-medium text-primary">Institutional-Grade Analysis</span>
             </div>
             <h1 className="text-2xl sm:text-3xl md:text-4xl md:text-5xl font-bold bg-gradient-to-br from-foreground via-foreground to-muted-foreground bg-clip-text text-transparent">
-              Portfolio Builder
+              Investments Builder
             </h1>
             <p className="text-lg text-muted-foreground max-w-md mx-auto">
               Choose your path to construct an optimized, risk-managed portfolio

@@ -68,3 +68,5 @@
 ## Portfolio renamed to Investments
 - [x] Rename the page heading, top-bar title and the stock command that opens it to "Investments"
 - [x] Verify /portfolio shows "Investments", the stock command opens it, and the sheet wording is unchanged
+- [x] Rename the sidebar entry, the phone menu entry and the in-page label to "Investments Builder"
+- [x] Verify the sidebar, phone menu and page show no "Portfolio Builder"; the page heading still reads "Build Your Portfolio"

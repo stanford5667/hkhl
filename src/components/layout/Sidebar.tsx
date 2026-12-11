@@ -134,7 +134,7 @@ export function Sidebar() {
       //   icon: Flame,
       // },
       { 
-        label: "Portfolio Builder", 
+        label: "Investments Builder", 
         subtitle: "Build & Analyze",
         href: "/portfolio-visualizer", 
         icon: PieChart,

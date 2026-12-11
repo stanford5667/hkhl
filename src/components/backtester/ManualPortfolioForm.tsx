@@ -159,7 +159,7 @@ export function ManualPortfolioForm({ onComplete }: ManualPortfolioFormProps) {
           </div>
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 mb-3">
             <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
-            <span className="text-xs font-medium text-primary">Portfolio Builder</span>
+            <span className="text-xs font-medium text-primary">Investments Builder</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold mb-2 bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
             Build Your Portfolio

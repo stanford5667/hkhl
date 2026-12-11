@@ -135,7 +135,7 @@ function MobileSidebarContent({ onNavigate }: { onNavigate: () => void }) {
     { label: "Research", href: "/research", icon: Search },
     { label: "Chat Room", href: "/community", icon: Users },
     ...(isElite ? [{ label: "Portfolio", href: "/elite-portfolio", icon: Briefcase }] : []),
-    { label: "Portfolio Builder", href: "/portfolio-visualizer", icon: PieChart },
+    { label: "Investments Builder", href: "/portfolio-visualizer", icon: PieChart },
     { label: "Sim Trading", href: "/sim-trading", icon: Activity },
     { label: "Options Analyzer", href: "/options-analyzer", icon: SlidersHorizontal },
     { label: "Academy", href: "/academy", icon: BookOpen },
