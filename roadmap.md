@@ -1,4 +1,7 @@
 # Roadmap
+## Stock header cleanup
+- [x] Remove the "My portfolio · N" header button and the "Polygon.io · as of …" line; portfolio stays reachable with Cmd/Ctrl+K
+- [x] Verify both are gone at 390px and 1440px and the panel opens signed in
 ## My portfolio stock panel
 - [x] Combine holdings and open trades; audited values, weights, gains and 12-month correlations
 - [x] Header entry/command, portfolio sheet, rules, filters/sorts and existing add/import flows

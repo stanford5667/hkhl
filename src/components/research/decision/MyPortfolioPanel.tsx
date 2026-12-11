@@ -24,7 +24,7 @@ import { correlationLabel, money, percent, portfolioAudit, portfolioMeaning, row
 import { MathDialog } from './MathDialog';
 import { EditRulesDialog } from './RulesBox';
 
-export function MyPortfolioPanel({ ticker }: { ticker: string }) {
+export function MyPortfolioPanel({ ticker, showTrigger = true }: { ticker: string; showTrigger?: boolean }) {
   const { user } = useAuth();
   const mobile = useIsMobile();
   const qc = useQueryClient();
@@ -83,7 +83,7 @@ export function MyPortfolioPanel({ ticker }: { ticker: string }) {
   const addHolding = () => { setSymbol(ticker); setEntry(true); };
   const actions = <><Button variant="outline" size="sm" onClick={addHolding}>Add a holding</Button><Button variant="outline" size="sm" onClick={() => setCsv(true)}>Import CSV</Button></>;
   return <>
-    <Button variant="outline" size="sm" className="shrink-0 whitespace-nowrap" onClick={show}><Wallet className="mr-1.5 h-4 w-4" />My portfolio · {user && (p.loading || p.error) && !open ? '—' : p.count}</Button>
+    {showTrigger && <Button variant="outline" size="sm" className="shrink-0 whitespace-nowrap" onClick={show}><Wallet className="mr-1.5 h-4 w-4" />My portfolio · {user && (p.loading || p.error) && !open ? '—' : p.count}</Button>}
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetPortal><SheetOverlay className="z-[10000]" />
         <SheetPrimitive.Content aria-describedby="my-portfolio-description" className={cn('my-portfolio-sheet fixed z-[10001] flex flex-col border-border bg-background shadow-lg outline-none', mobile ? 'inset-x-0 bottom-0 h-[100dvh] w-full border-t data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom' : 'inset-y-0 right-0 w-[640px] max-w-full border-l data-[state=open]:animate-in data-[state=open]:slide-in-from-right')}>

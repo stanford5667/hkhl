@@ -601,7 +601,6 @@ export default function PublicStockView() {
       activeTab={activeTab}
       onTabChange={changeTab}
       hideTabs={isStock}
-      headerActions={isStock ? <MyPortfolioPanel ticker={ticker} /> : undefined}
       headerMarket={isStock ? <MarketStrip sector={details?.sector} pro={stockLevel === 'pro'} /> : undefined}
       tabs={isStock ? stockTabs : assetTabs}
       onBack={isStock ? undefined : () => navigate(-1)}
@@ -615,6 +614,7 @@ export default function PublicStockView() {
       sector={isStock ? shortSector(details?.sector) : details?.sector}
     >
       {isStock && <StockCommandBar showTrigger={false} onGoal={setStockGoal} onLevel={setStockLevel} holds={holdsStock} onDecide={() => changeTab('overview')} />}
+      {isStock && <MyPortfolioPanel ticker={ticker} showTrigger={false} />}
       {isStock ? renderTabContent('overview') : renderTabContent()}
       {watch.dialog}
       <AddToPortfolioDialog open={addOpen} onOpenChange={setAddOpen} ticker={ticker} price={quote?.price} details={details} />

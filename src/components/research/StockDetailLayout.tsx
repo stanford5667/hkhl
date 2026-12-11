@@ -46,7 +46,6 @@ interface StockDetailLayoutProps {
   hideTabs?: boolean;
   /** Market context chips shown right after the price. */
   headerMarket?: ReactNode;
-  headerActions?: ReactNode;
 }
 
 export function StockDetailLayout({
@@ -64,7 +63,7 @@ export function StockDetailLayout({
   isWatching,
   onAddToPortfolio,
   sector,
-  headerCenter, quoteSource, hideTabs, headerMarket, headerActions,
+  headerCenter, quoteSource, hideTabs, headerMarket,
 }: StockDetailLayoutProps) {
   const isPositive = (changePercent ?? change ?? 0) >= 0;
   const btn = 'inline-flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border px-2 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
@@ -94,7 +93,6 @@ export function StockDetailLayout({
                     {quoteSource ? <span className="whitespace-nowrap">{isPositive ? '+' : ''}{changePercent.toFixed(2)}%{!headerCenter && change != null && <span className="ml-1 text-xs text-muted-foreground">{`${isPositive ? '+' : '−'}$${Math.abs(change).toFixed(2)}`}</span>}</span> : <>{change != null && `${isPositive ? '+' : '−'}$${Math.abs(change).toFixed(2)} `}({isPositive ? '+' : ''}{changePercent.toFixed(2)}%)</>}
                   </div>
                 )}
-                {quoteSource && <p className={cn("text-xs text-muted-foreground", headerCenter ? "max-w-[112px] leading-4" : hideTabs ? "mt-1 leading-4 md:whitespace-nowrap" : "whitespace-nowrap")}>{quoteSource}</p>}
               </div>
             )}
           {headerMarket && <div className="hidden min-w-0 overflow-x-auto scrollbar-hide md:block">{headerMarket}</div>}
@@ -111,7 +109,6 @@ export function StockDetailLayout({
             )}
           </div>}
           </div>
-          {headerActions && <div className="col-span-2 flex justify-end md:ml-auto">{headerActions}</div>}
           {headerCenter && <div className="min-w-0 basis-full overflow-x-auto scrollbar-hide xl:ml-auto xl:basis-auto xl:overflow-visible">{headerCenter}</div>}
         </div>
         {!hideTabs && <nav aria-label="Stock sections" className="overflow-x-auto scrollbar-hide px-3 pb-3 md:px-4">
