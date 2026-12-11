@@ -26,6 +26,7 @@ export interface StockDetailTab {
 interface StockDetailLayoutProps {
   ticker: string;
   companyName?: string;
+  companyDescription?: string;
   exchange?: string;
   activeTab: string;
   onTabChange: (tab: string) => void;
@@ -51,6 +52,7 @@ interface StockDetailLayoutProps {
 export function StockDetailLayout({
   ticker,
   companyName,
+  companyDescription,
   activeTab,
   onTabChange,
   tabs,
@@ -122,6 +124,13 @@ export function StockDetailLayout({
                 {priceGroup}
               </div>
               {headerCenter && <div className="mt-3 min-w-0 overflow-x-auto scrollbar-hide">{headerCenter}</div>}
+              <div className="group mt-3 border-t border-border pt-3">
+                <details key={ticker}>
+                  <summary className="cursor-pointer text-xs font-semibold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">What the company does</summary>
+                  <p className="mt-2 max-h-40 overflow-y-auto text-sm leading-5 text-foreground">{companyDescription?.trim() || '— · Not available yet'}</p>
+                </details>
+                <p className="mt-2 line-clamp-2 text-sm leading-5 text-muted-foreground group-has-[[open]]:hidden">{companyDescription?.trim() || '— · Not available yet'}</p>
+              </div>
             </div>
           </div>
         ) : (

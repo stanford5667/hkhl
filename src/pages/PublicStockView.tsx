@@ -597,6 +597,7 @@ export default function PublicStockView() {
     <StockDetailLayout
       ticker={ticker}
       companyName={details?.name}
+      companyDescription={isStock ? details?.description : undefined}
       exchange={details?.primaryExchange}
       activeTab={activeTab}
       onTabChange={changeTab}
