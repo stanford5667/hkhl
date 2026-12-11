@@ -160,7 +160,6 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
   const pill = (active: boolean) => cn('h-7 min-w-[44px] rounded-md px-2 text-xs font-medium', FOCUS, active ? SELECTED : UNSELECTED);
   return (
     <section aria-label="Stock price chart" className={cn('flex h-full flex-1 min-w-0 flex-col gap-2', !bare && 'rounded-2xl border border-border bg-card p-4 md:p-6')}>
-      <p className="text-sm font-semibold text-foreground">{summary || 'Price history'}</p>
       <div className="flex flex-wrap items-center gap-3">
         <div role="radiogroup" aria-label="Candle size" onKeyDown={radioKeys} className="flex gap-1">
           {(['D', 'W'] as Interval[]).map((i, n) => (
@@ -179,6 +178,7 @@ function Chart({ bars: rawBars, goal, since, metrics, price, tradePrices, floor,
         <span className="text-xs text-muted-foreground">{interval === 'D' ? '50-day' : '50-week'} average · volume</span>
       </div>
       <div ref={box} data-testid="candle-chart" role="img" aria-label={`Candlestick price chart. ${summary}${tradePrices ? `. Buy at ${tradePrices.entry.toFixed(2)}, Sell if ${tradePrices.stop.toFixed(2)}, Take profit ${tradePrices.target.toFixed(2)}${floor != null ? `, Floor ${floor.toFixed(2)}` : ''}` : ''}`} className={cn("min-w-0 flex-1", goal === "trade" ? "min-h-[380px]" : "min-h-[300px]")} />
+      <p className="border-t border-border pt-2 text-sm font-semibold leading-5 text-foreground">{summary || 'Price history'}</p>
       <p className="text-xs text-muted-foreground">Prices: Polygon.io · {interval === 'D' ? 'daily' : 'weekly'}, through {closeDay(rawBars[rawBars.length - 1]?.date)} close{ignored.length ? ` · ${ignored.length} bad price bar${ignored.length > 1 ? 's' : ''} ignored` : ''}{goal === 'trade' && tradePrices ? ' · Drag the Buy, Sell-if and Take-profit lines to change your plan.' : ''}</p>
     </section>
   );

@@ -291,11 +291,11 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
       <div className={cn("grid grid-cols-1 gap-4 lg:min-h-[600px] lg:grid-cols-12 lg:gap-6", goal === 'hold' && since ? 'lg:h-[calc(100dvh-236px)]' : 'lg:h-[calc(100dvh-176px)]')}>
         <TabEvidenceContext.Provider value={publishEvidence}>
         <div className={cn(CARD, 'order-1 flex min-w-0 flex-col !p-3 md:!p-4 lg:col-span-7 lg:min-h-0')}>
-          <div role="tablist" aria-label="Stock sections" className="stock-section-tabs mb-2 flex shrink-0 gap-1 overflow-x-auto scrollbar-hide border-b border-border pb-2">
+          <div role="tablist" aria-label="Stock sections" className="stock-section-tabs mb-2 grid shrink-0 grid-cols-5 gap-1 border-b border-border pb-2">
             {SECTION_TABS.map(t => <Button key={t.id} variant="ghost" type="button" role="tab" aria-selected={sec === t.id} onClick={() => { setAuditOpen(false); onSection(t.id); }}
-              className={cn('stock-section-tab h-12 shrink-0 rounded-md border px-4 text-sm font-semibold lg:flex-1', STOCK_TAB_CLASS[t.id], FOCUS)}><span className="stock-tab-dot" aria-hidden="true" />{t.label}</Button>)}
+              className={cn('stock-section-tab h-14 min-w-0 flex-col gap-1 whitespace-normal rounded-md border px-1 py-1 text-xs font-semibold leading-4 sm:flex-row sm:gap-2 sm:px-2 sm:text-sm', STOCK_TAB_CLASS[t.id], FOCUS)}><span className="stock-tab-dot" aria-hidden="true" /><span className="[overflow-wrap:normal]">{t.label}</span></Button>)}
             <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" type="button" role="tab" aria-selected={MORE_TABS.some(t => t.id === sec)}
-              className={cn('stock-section-tab stock-section-more h-12 shrink-0 rounded-md border px-4 text-sm font-semibold lg:flex-1', FOCUS)}>
+              className={cn('stock-section-tab stock-section-more h-14 min-w-0 flex-col gap-1 whitespace-normal rounded-md border px-1 py-1 text-xs font-semibold leading-4 sm:flex-row sm:gap-2 sm:px-2 sm:text-sm', FOCUS)}>
               <span className="stock-tab-dot" aria-hidden="true" />{MORE_TABS.find(t => t.id === sec)?.label ?? 'More'} ▾</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="start">{MORE_TABS.map(t => <DropdownMenuItem key={t.id} onSelect={() => { setAuditOpen(false); onSection(t.id); }}>{t.label}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
           </div>
@@ -318,7 +318,7 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
             {goal === 'hold' && since && <p className="mb-3 rounded-xl border border-cta/40 bg-cta/10 px-3 py-2 text-sm text-foreground">You bought {ticker} on {shortDate(since)}{holding?.costPerShare ? ` at ${usd(holding.costPerShare, 2)}` : ''}. Here's what to review.</p>}
             <div className="mb-2 flex items-start justify-between gap-3"><h2 className="text-base font-semibold leading-snug text-foreground">{title}</h2><span className="shrink-0 text-xs text-muted-foreground">{reviewedCount(state, questions.map(q => q.id))} of {questions.length} seen</span></div>
             <TooltipProvider delayDuration={200}>
-            <div role="tablist" aria-label="Decision answers" className="grid auto-cols-[minmax(92px,1fr)] grid-flow-col gap-1 overflow-x-auto snap-x snap-mandatory lg:auto-cols-fr"
+            <div role="tablist" aria-label="Decision answers" className={cn('stock-answer-tabs grid grid-cols-3 gap-1', questions.length === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-5')}
               onKeyDown={e => {
                 if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
                 e.preventDefault();
@@ -331,8 +331,8 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
                 const reason = answer.short === '—' ? (answer.answer && answer.answer !== 'Not available yet' ? answer.answer : 'Not available yet: the data for this answer is missing') : null;
                 const btn = <Button variant="outline" key={answer.id} id={`answer-tab-${answer.id}`} role="tab" aria-selected={q.id === answer.id} aria-controls="selected-answer" tabIndex={q.id === answer.id ? 0 : -1} onClick={() => go(answer.id)}
                   aria-description={reason ?? undefined}
-                  className={cn('h-[64px] !rounded-md min-w-0 snap-start flex-col justify-between gap-1 whitespace-normal border px-1 py-1.5 text-center text-xs', q.id === answer.id ? 'border-cta bg-cta/10 text-foreground' : 'border-border text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>
-                  <span className="line-clamp-2 flex h-8 items-center text-xs font-medium leading-4">{answer.label}</span><span className={cn('w-full truncate rounded border px-0.5 py-0.5 text-xs leading-4', CHIP[answer.status])}>{answer.chip}</span>
+                  className={cn('h-[64px] !rounded-md min-w-0 flex-col justify-between gap-1 whitespace-normal border px-1 py-1.5 text-center text-xs', q.id === answer.id ? 'border-cta bg-cta/10 text-foreground' : 'border-border text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>
+                  <span className="line-clamp-2 flex h-8 w-full items-center justify-center text-xs font-medium leading-4">{answer.label}</span><span className={cn('w-full truncate rounded border px-0.5 py-0.5 text-xs leading-4', CHIP[answer.status])}>{answer.chip}</span>
                 </Button>;
                 return reason ? <Tooltip key={answer.id}><TooltipTrigger asChild>{btn}</TooltipTrigger><TooltipContent className="max-w-[240px] text-xs">{reason}</TooltipContent></Tooltip> : btn;
               })}
