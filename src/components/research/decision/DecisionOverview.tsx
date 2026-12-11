@@ -31,7 +31,7 @@ import { CARD, CHIP, FOCUS, SELECTED, UNSELECTED } from './ui';
 
 export const SECTION_TABS = [
   { id: 'overview', label: 'Chart', icon: ChartCandlestick }, { id: 'business', label: 'Business', icon: BriefcaseBusiness },
-  { id: 'themes', label: 'Themes', icon: Lightbulb }, { id: 'impact', label: 'Portfolio impact', icon: PieChart },
+  { id: 'themes', label: 'Themes', icon: Lightbulb }, { id: 'impact', label: 'Portfolio', icon: PieChart },
 ] as const;
 export const MORE_TABS = [{ id: 'news', label: 'News' }, { id: 'sec', label: 'Filings' }, { id: 'backtest', label: 'Backtest' }, { id: 'quant-lab', label: 'Trading Lab' }] as const;
 /** Left-card tab a goal opens on when the URL names none. */
