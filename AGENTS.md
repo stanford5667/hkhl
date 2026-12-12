@@ -60,4 +60,4 @@
 - Stock-only chart fetching lives in `useStockChartData`, separate from the existing dashboard hook; it uses verified Polygon aggregates without synthetic fallback.
 - Chart preference writes are serialized and update only chart settings; independent `price_level` alerts survive trade-decision saves and reuse the daily alert checker.
 
-- Investments Builder and Sim Trading share one page (`InvestmentsHub`, Build/Practice via `?tab=`; `/sim-trading` opens Practice); "Practice trade this mix" creates a sim portfolio from the built weights so the mix you build is the one you trade.
+- Investments Builder and Sim Trading render together without mode tabs in `InvestmentsHub`; legacy practice links scroll to practice and `?sim=` opens that account, preserving builder state while users practice the built mix.
