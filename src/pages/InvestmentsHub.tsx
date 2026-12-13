@@ -1,38 +1,47 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
-
-const PortfolioVisualizer = lazy(() => import('./PortfolioVisualizer'));
-const SimTrading = lazy(() => import('./SimTrading'));
-
-/** Both tools stay mounted; legacy practice links scroll to the practice section. */
-function InvestmentsContent() {
-  const [params] = useSearchParams();
-  const location = useLocation();
-  const practiceRef = useRef<HTMLElement>(null);
-  const sim = params.get('sim');
-  const openPractice = params.get('tab') === 'practice' || location.pathname === '/sim-trading' || Boolean(sim);
-
-  useEffect(() => {
-    if (openPractice) practiceRef.current?.scrollIntoView({ block: 'start' });
-  }, [openPractice, sim]);
-
-  return (
-    <div className="min-w-0 space-y-10">
-      <section aria-label="Investments builder" className="min-w-0">
-        <PortfolioVisualizer />
-      </section>
-      <section ref={practiceRef} aria-label="Practice trading" className="min-w-0 scroll-mt-24 border-t border-border pt-8">
-        <SimTrading key={sim ?? 'accounts'} />
-      </section>
-    </div>
-  );
-}
-
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowRight, Layers, HelpCircle, Search, Plus, LayoutGrid, Activity } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { AuthGateDialog } from '@/components/auth/AuthGateDialog';
+import { useAuth } from '@/contexts/AuthContext';
+import { useInvestments, useInvestmentPortfolio, type Investment } from '@/hooks/useInvestments';
+import { MixBuilder, type BuildState } from '@/components/investments/MixBuilder';
+import { PerformanceResults } from '@/components/investments/PerformanceResults';
+import { AllocationBar, InvestmentDetail } from '@/components/investments/InvestmentDetail';
+import { TEMPLATES, money, portfolioStatus, readAllocations, signedMoney } from '@/lib/investments/portfolio';
+import { toast } from 'sonner';
+const initial:BuildState={mix:[{ticker:'VOO',weight:100}],capital:100000,horizon:5,name:'My portfolio',origin:'custom'};
+const pendingKey='investment-pending-action-v1';
+type Pending={build:BuildState;track:boolean};
+function pending():Pending|null {try {return JSON.parse(sessionStorage.getItem(pendingKey)??'null');}catch{return null;}}
+/** One saved portfolio progresses from its mix to historical testing and paper tracking. */
 export default function InvestmentsHub() {
-  return (
-    <Suspense fallback={<div className="flex justify-center py-20"><Loader2 aria-label="Loading investments" className="h-6 w-6 animate-spin text-muted-foreground" /></div>}>
-      <InvestmentsContent />
-    </Suspense>
-  );
+ const {user,loading}=useAuth();const investments=useInvestments();const [params,setParams]=useSearchParams();const [build,setBuild]=useState<BuildState>(()=>pending()?.build??initial);const [auth,setAuth]=useState(false);const [startMode,setStartMode]=useState<'templates'|'quiz'|null>(null);const resumed=useRef(false);
+ const view=params.get('view');const sim=params.get('sim');const detail=useInvestmentPortfolio(sim);const step=params.get('step')??'1';const tab=params.get('detailTab')??'live';
+ const changeParams=(patch:Record<string,string|null>)=>setParams(previous=>{const next=new URLSearchParams(previous);for(const [key,value] of Object.entries(patch)){if(value==null)next.delete(key);else next.set(key,value);}return next;});
+ const open=(id:string)=>changeParams({sim:id,view:null,step:null,detailTab:'live',tab:null,option:null});
+ const back=()=>{setStartMode(null);changeParams({sim:null,view:'welcome',step:null,detailTab:null,option:null,tab:null});};
+ const begin=()=>{setBuild({...initial,mix:[...initial.mix]});setStartMode(null);changeParams({sim:null,view:'build',step:'1',detailTab:null,option:null});};
+ const save=async(track:boolean,value=build)=>{
+  if(!user){sessionStorage.setItem(pendingKey,JSON.stringify({build:value,track}));setAuth(true);return;}
+  try {const result=await investments.save.mutateAsync({id:value.editId,name:value.name,mix:value.mix.filter(a=>a.weight>0),capital:value.capital,horizon:value.horizon,origin:value.origin,track});sessionStorage.removeItem(pendingKey);setAuth(false);if(result.unbought.length)toast.message(`Saved. ${result.unbought.join(', ')} did not fit one whole share; that money stays in cash.`);else toast.success(track?'Your paper portfolio is tracking.':'Your draft is saved.');open(result.id);}catch(e){toast.error((e as Error).message);}
+ };
+ useEffect(()=>{const intent=pending();if(user&&intent&&!resumed.current){resumed.current=true;setBuild(intent.build);void save(intent.track,intent.build);}},[user?.id]);
+ const portfolio=detail.data;
+ const edit=(p:Investment)=>{const mix=readAllocations(p.source_allocations??(p.strategy_config as any)?.allocations);setBuild({mix:mix.length?mix:initial.mix,capital:Number(p.initial_capital),horizon:p.horizon_years??5,name:p.name,origin:['template','quiz'].includes(p.created_from)?p.created_from as 'template'|'quiz':'custom',editId:p.id});changeParams({sim:null,view:'build',step:'2',detailTab:null});};
+ const selectTemplate=(i:number,origin:'template'|'quiz')=>{const t=TEMPLATES[i];setBuild({...build,mix:t.mix.map(a=>({...a})),name:t.name,origin});changeParams({view:'build',step:'2',sim:null});};
+ const tracking=investments.portfolios.filter(p=>portfolioStatus(p.status)==='tracking').length;const drafts=investments.portfolios.filter(p=>portfolioStatus(p.status)==='draft').length;
+ const summary=(p:Investment)=>{const status=portfolioStatus(p.status);if(status==='draft')return 'Draft · ready for a historical test';if(status==='closed')return 'Closed';const start=p.tracking_started_at??p.created_at;const days=Math.max(0,Math.floor((Date.now()-new Date(start).getTime())/86400000));return `Tracking since ${new Date(start).toLocaleDateString('en-US',{month:'short',day:'numeric'})} · ${days} days`;};
+ const row=(p:Investment,grid=false)=>{const mix=readAllocations(p.source_allocations??(p.strategy_config as any)?.allocations);const delta=p.value==null?null:p.value-Number(p.initial_capital);return <button key={p.id} onClick={()=>open(p.id)} className={`text-left w-full rounded-xl border p-4 transition-colors hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary ${grid?'bg-card space-y-4':'flex flex-wrap items-center justify-between gap-4'}`}><div className="min-w-0"><p className="font-semibold break-words">{p.name}</p><p className="mt-1 text-xs text-muted-foreground">{summary(p)}</p>{grid&&<><p className="mt-3 text-xs text-muted-foreground">{mix.length?mix.map(a=>`${a.ticker} ${a.weight}%`).join(' · '):'Original mix not recorded'}</p><div className="mt-3"><AllocationBar mix={mix}/></div></>}</div><div className="flex items-center gap-4"><div><p className="font-semibold">{portfolioStatus(p.status)==='draft'?`${money(Number(p.initial_capital))} to start`:money(p.value)}</p>{portfolioStatus(p.status)!=='draft'&&<p className={`mt-1 text-xs ${delta==null?'text-muted-foreground':delta>=0?'text-success':'text-destructive'}`}>{delta==null?'Change not available':`${signedMoney(delta)} (${delta>=0?'+':''}${(delta/Number(p.initial_capital)*100).toFixed(1)}%)`}</p>}</div><ArrowRight aria-hidden className="w-4 h-4 shrink-0"/></div></button>;};
+ if(loading||user&&(investments.isLoading||sim&&detail.isLoading))return <div role="status" className="p-6 text-muted-foreground">Loading your portfolios…</div>;
+ if(user&&(investments.isError||sim&&detail.isError))return <div role="alert" className="p-6 space-y-4"><p>Your portfolios could not be loaded. {(detail.error??investments.error)?.message}</p><Button variant="outline" onClick={()=>{investments.refetch();detail.refetch();}}>Try again</Button></div>;
+ const welcome=!sim&&view!=='build'&&(view==='welcome'||view==='grid'||!!user&&investments.portfolios.length>0);
+ return <main className="investments-experience mx-auto w-full max-w-[1200px] min-w-0 px-3 sm:px-6 py-6 space-y-6">
+ {sim? !user?<section className="rounded-2xl border bg-card p-6 space-y-4"><h1 className="text-2xl font-semibold">Your portfolio</h1><p>Sign in to see this saved portfolio.</p><Button className="bg-cta text-white" onClick={()=>setAuth(true)}>Sign in to view portfolio</Button></section>:portfolio?<InvestmentDetail portfolio={portfolio} tab={['live','past','mix','protect','goals'].includes(tab)?tab:'live'} onTab={v=>changeParams({detailTab:v})} onBack={back} onEdit={()=>edit(portfolio)} onTrack={()=>save(true,{mix:readAllocations(portfolio.source_allocations??(portfolio.strategy_config as any)?.allocations),name:portfolio.name,capital:Number(portfolio.initial_capital),horizon:portfolio.horizon_years??5,origin:'custom',editId:portfolio.id})} onRefresh={()=>investments.refresh()} busy={investments.save.isPending} optionTicker={params.get('option')??undefined} onOptions={ticker=>changeParams({detailTab:'protect',option:ticker})}/>:<section className="p-6 rounded-2xl border space-y-4"><h1 className="text-2xl font-semibold">Portfolio not found</h1><p>It may have been removed or belong to another account.</p><Button variant="outline" onClick={back}>← Your portfolios</Button></section>
+ :welcome?<div className={`${view==='grid'?'':'max-w-[760px]'} mx-auto space-y-6`}><header><p className="text-xs uppercase tracking-widest text-primary">Investments Builder</p><h1 className="mt-3 text-3xl sm:text-4xl font-semibold">Welcome back. What would you like to do?</h1><p className="mt-3 text-muted-foreground">{user?`You have ${tracking} ${tracking===1?'portfolio':'portfolios'} being tracked and ${drafts} ${drafts===1?'draft':'drafts'} ready to start.`:'Build a mix, see its past performance, then save it when you’re ready.'}</p></header>{view==='grid'?<><Button variant="link" onClick={back}>← Your portfolios</Button><div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{investments.portfolios.map(p=>row(p,true))}<button onClick={begin} className="rounded-xl border-2 border-dashed p-6 text-left focus-visible:ring-2 focus-visible:ring-primary"><Plus className="mb-4 w-6 h-6 text-primary"/><span className="font-semibold">Build a new portfolio</span></button></div></>:<><section className="rounded-2xl border bg-card p-6 space-y-4"><div className="flex gap-3 items-center"><Activity className="text-primary w-5 h-5"/><h2 className="text-xl font-semibold">Check on a portfolio</h2></div>{investments.portfolios.length?investments.portfolios.map(p=>row(p)):<p className="text-muted-foreground">No saved portfolios yet.</p>}<Button variant="link" className="px-0" onClick={()=>changeParams({view:'grid'})}><LayoutGrid className="mr-2 w-4 h-4"/>See all portfolios side by side</Button></section><section className="rounded-2xl border border-primary/40 bg-primary/5 p-6 space-y-4"><h2 className="text-xl font-semibold">Build a new portfolio</h2><p className="text-sm text-muted-foreground">Start from a template, answer one question, or pick your own stocks.</p><Button className="bg-cta text-white" onClick={begin}>Start →</Button></section></>}</div>
+ :<div className="max-w-[900px] mx-auto space-y-6"><Button variant="link" className="px-0" onClick={back}>← Your portfolios</Button><ol className="grid grid-cols-3 gap-2 text-xs sm:text-sm" aria-label="Build progress">{['Start','Build your mix','See results'].map((s,i)=><li key={s} className={`rounded-xl border px-3 py-3 text-center ${step===String(i+1)?'border-primary bg-primary/10 font-semibold':'text-muted-foreground'}`} aria-current={step===String(i+1)?'step':undefined}>{i+1} {s}</li>)}</ol>
+ {step==='1'?<section className="space-y-6"><header><p className="text-xs uppercase tracking-widest text-primary">Build → Past performance → Track forward</p><h1 className="text-3xl sm:text-4xl mt-3 font-semibold">How do you want to start?</h1><p className="mt-3 text-muted-foreground">One portfolio. Build your mix, learn from its past, and track it with paper money.</p></header><div className="grid gap-4 sm:grid-cols-2">{[['templates','Start from a template','Three simple mixes to make your own',Layers],['quiz','Answer one question','Find a starting mix in one step',HelpCircle],['custom','I know my tickers','Choose stocks and funds yourself',Search]].map(([id,title,desc,Icon]:any)=><button key={id} onClick={()=>id==='custom'?(setBuild({...initial,mix:[...initial.mix]}),changeParams({view:'build',step:'2'})):setStartMode(id)} className={`rounded-2xl border bg-card p-6 text-left focus-visible:ring-2 focus-visible:ring-primary ${startMode===id?'border-primary bg-primary/5':''}`}><div className="flex items-center justify-between gap-2"><Icon className="w-6 h-6 text-primary"/>{id==='templates'&&<span className="text-xs rounded-full border px-2 py-1">MOST POPULAR</span>}</div><h2 className="text-xl font-semibold mt-4">{title}</h2><p className="text-sm text-muted-foreground mt-2">{desc}</p></button>)}<Link to="/research" className="rounded-2xl border bg-card p-6 focus-visible:ring-2 focus-visible:ring-primary"><Search className="w-6 h-6 text-primary"/><h2 className="text-xl font-semibold mt-4">Research a stock first</h2><p className="text-sm text-muted-foreground mt-2">Explore the evidence before building your mix →</p></Link></div>{startMode==='templates'&&<section className="rounded-2xl border p-6 space-y-4"><h2 className="text-xl font-semibold">Choose a starting mix</h2><p className="text-xs text-muted-foreground">Educational examples, not recommendations.</p><div className="grid gap-3 sm:grid-cols-3">{TEMPLATES.map((t,i)=><Button key={t.name} variant="outline" className="h-auto p-4 whitespace-normal flex flex-col items-start gap-2 text-left" onClick={()=>selectTemplate(i,'template')}><span>{t.name}</span><span className="text-xs font-normal text-muted-foreground">{t.mix.map(a=>`${a.ticker} ${a.weight}%`).join(' · ')}</span></Button>)}</div></section>}{startMode==='quiz'&&<section className="rounded-2xl border p-6 space-y-4"><h2 className="text-xl font-semibold">If your portfolio dropped 20% in a month, you’d most likely…</h2><div className="grid grid-cols-3 gap-3">{[['Sell',1],['Hold',0],['Buy more',2]].map(([label,i])=><Button key={label} variant="outline" onClick={()=>selectTemplate(Number(i),'quiz')}>{label}</Button>)}</div><p className="text-xs text-muted-foreground">One answer picks an example mix, not a suitability assessment.</p></section>}</section>
+ :step==='2'?<MixBuilder value={build} onChange={setBuild} onResults={()=>changeParams({view:'build',step:'3'})}/>:<section className="space-y-6"><h1 className="text-2xl font-semibold">See your mix in the past</h1><PerformanceResults mix={build.mix} capital={build.capital} horizon={build.horizon}/><div className="rounded-2xl border border-primary/30 bg-card p-6 space-y-4"><h2 className="text-2xl font-semibold">Like this mix? Start tracking it.</h2><p className="text-sm text-muted-foreground">Save it as a draft, or buy paper shares at current quoted prices. Any money that doesn’t fit a whole share stays in cash.</p><div className="flex flex-col sm:flex-row gap-3"><Button variant="outline" disabled={investments.save.isPending} onClick={()=>changeParams({step:'2'})}>Tweak the mix</Button><Button variant="outline" disabled={investments.save.isPending} onClick={()=>save(false)}>{build.editId?'Save updated mix':'Save as draft'}</Button><Button className="bg-cta text-white h-auto min-h-10 whitespace-normal" disabled={investments.save.isPending} onClick={()=>save(true)}>{investments.save.isPending?'Saving…':'Start tracking this portfolio'}</Button></div></div></section>}</div>}
+ <AuthGateDialog open={auth} onOpenChange={setAuth} title={sim?'Sign in to view your portfolio':'Keep your portfolio'} description="Your mix is kept while you sign in. Research and paper trading only — no real money."/>
+ </main>;
 }

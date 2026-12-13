@@ -1128,3 +1128,22 @@
   --chart-compare-2: 172 70% 55%;
   --chart-compare-3: 25 90% 63%;
 }
+
+@layer components {
+  .investment-detail-tabs[role="tablist"], .dark .investment-detail-tabs[role="tablist"] {
+    border-radius: 12px; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); overflow: visible; padding: 4px;
+  }
+  .investment-detail-tabs[role="tablist"] > [role="tab"], .dark .investment-detail-tabs[role="tablist"] > [role="tab"] {
+    border-radius: 8px; border: 1px solid transparent; min-height: 48px; color: hsl(var(--muted-foreground)); background: transparent;
+  }
+  .investment-detail-tabs[role="tablist"] > [role="tab"][data-state="active"], .dark .investment-detail-tabs[role="tablist"] > [role="tab"][data-state="active"] {
+    color: hsl(var(--foreground)); background: hsl(var(--primary) / .1); border-color: hsl(var(--primary)); box-shadow: none;
+  }
+}
+
+@layer components {
+  .investments-experience table { min-width: 760px; table-layout: auto; }
+  .investments-experience table th, .investments-experience table td { white-space: nowrap; word-break: normal; }
+  .investments-experience [class*="text-[10px]"], .investments-experience [class*="text-[11px]"], .investments-experience [class*="text-[9px]"] { font-size: 12px; }
+  .investments-experience [role="tabpanel"] { min-width: 0; }
+}

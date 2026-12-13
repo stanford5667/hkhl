@@ -8,9 +8,10 @@ interface Props {
   positions: Position[];
   onClose: (pos: Position) => void;
   onRowClick?: (pos: Position) => void;
+  onOptions?: (ticker: string) => void;
 }
 
-export function PositionsTable({ positions, onClose, onRowClick }: Props) {
+export function PositionsTable({ positions, onClose, onRowClick, onOptions }: Props) {
   if (positions.length === 0) {
     return (
       <div className="text-center py-8 sm:py-10 md:py-12 text-muted-foreground">
@@ -68,9 +69,9 @@ export function PositionsTable({ positions, onClose, onRowClick }: Props) {
                 {pos.pnl_pct !== null ? `${pos.pnl_pct >= 0 ? '+' : ''}${pos.pnl_pct.toFixed(2)}%` : '—'}
               </TableCell>
               <TableCell>
-                <Button variant="ghost" size="icon" onClick={() => onClose(pos)} title="Close position">
+                <>{onOptions && pos.instrument_type === 'stock' && <Button variant="outline" size="sm" onClick={e => { e.stopPropagation(); onOptions(pos.ticker); }}>{positions.some(p=>p.ticker===pos.ticker&&p.instrument_type==='option'&&p.option_type==='put'&&p.quantity>0) ? 'Protected' : positions.some(p=>p.ticker===pos.ticker&&p.instrument_type==='option') ? 'Has option' : 'Options'}</Button>}<Button variant="ghost" size="icon" onClick={() => onClose(pos)} title="Close position">
                   <X className="w-4 h-4" />
-                </Button>
+                </Button></>
               </TableCell>
             </TableRow>
           ))}

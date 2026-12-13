@@ -24,6 +24,7 @@ export function TickerInputWithAutocomplete({
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
+  const selectedValue = useRef<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const { results, isSearching, hasResults } = useTickerSearchHook(value, {
@@ -33,7 +34,7 @@ export function TickerInputWithAutocomplete({
 
   // Open dropdown when we have results
   useEffect(() => {
-    if (hasResults && value.length >= 1) {
+    if (hasResults && value.length >= 1 && selectedValue.current !== value) {
       setIsOpen(true);
       setHighlightedIndex(-1);
     }
@@ -47,10 +48,12 @@ export function TickerInputWithAutocomplete({
   }, [value]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    selectedValue.current = null;
     onChange(e.target.value.toUpperCase());
   };
 
   const handleSelect = (ticker: string, name: string) => {
+    selectedValue.current = ticker;
     onChange(ticker);
     onSelect?.(ticker, name);
     setIsOpen(false);
@@ -100,6 +103,7 @@ export function TickerInputWithAutocomplete({
       <div className="relative">
         <Input
           ref={inputRef}
+          aria-label={placeholder}
           value={value}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
@@ -118,7 +122,7 @@ export function TickerInputWithAutocomplete({
       {isOpen && hasResults && (
         <div 
           ref={dropdownRef}
-          className="absolute z-50 w-64 mt-1 bg-popover border border-border rounded-lg shadow-lg overflow-hidden"
+          className="absolute z-50 w-64 max-w-[calc(100vw-5rem)] mt-1 bg-popover border border-border rounded-lg shadow-lg overflow-hidden"
         >
           <ul className="py-1 max-h-48 overflow-y-auto">
             {results.slice(0, 8).map((result, index) => (
@@ -142,7 +146,7 @@ export function TickerInputWithAutocomplete({
                   {result.name}
                 </span>
                 {result.exchange && (
-                  <span className="text-[10px] text-muted-foreground/60 bg-muted px-1.5 py-0.5 rounded">
+                  <span className="text-xs text-muted-foreground/60 bg-muted px-1.5 py-0.5 rounded">
                     {result.exchange}
                   </span>
                 )}

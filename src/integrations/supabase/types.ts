@@ -5545,13 +5545,17 @@ export type Database = {
           cash_balance: number
           closed_at: string | null
           created_at: string
+          created_from: string | null
+          horizon_years: number | null
           id: string
           initial_capital: number
           linked_ticker: string | null
           name: string
+          source_allocations: Json | null
           status: string
           strategy_config: Json | null
           strategy_name: string | null
+          tracking_started_at: string | null
           user_id: string
         }
         ComputedFields: never
@@ -5560,13 +5564,17 @@ export type Database = {
           cash_balance?: number
           closed_at?: string | null
           created_at?: string
+          created_from?: string | null
+          horizon_years?: number | null
           id?: string
           initial_capital?: number
           linked_ticker?: string | null
           name: string
+          source_allocations?: Json | null
           status?: string
           strategy_config?: Json | null
           strategy_name?: string | null
+          tracking_started_at?: string | null
           user_id: string
         }
         Update: {
@@ -5574,13 +5582,17 @@ export type Database = {
           cash_balance?: number
           closed_at?: string | null
           created_at?: string
+          created_from?: string | null
+          horizon_years?: number | null
           id?: string
           initial_capital?: number
           linked_ticker?: string | null
           name?: string
+          source_allocations?: Json | null
           status?: string
           strategy_config?: Json | null
           strategy_name?: string | null
+          tracking_started_at?: string | null
           user_id?: string
         }
         Relationships: []
@@ -8200,6 +8212,19 @@ export type Database = {
       }
     }
     Functions: {
+      add_portfolio_option: {
+        Args: {
+          p_expiry: string
+          p_id: string
+          p_income?: boolean
+          p_price: number
+          p_quantity: number
+          p_strike: number
+          p_ticker: string
+          p_type: string
+        }
+        Returns: string
+      }
       analyze_study_confluence: {
         Args: {
           lookforward_days_filter?: number
@@ -8352,6 +8377,19 @@ export type Database = {
       reset_daily_usage: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      save_investment_portfolio: {
+        Args: {
+          p_allocations: Json
+          p_capital: number
+          p_horizon: number
+          p_id: string
+          p_name: string
+          p_origin: string
+          p_prices?: Json
+          p_track: boolean
+        }
+        Returns: string
       }
       screen_study_probabilities: {
         Args: {

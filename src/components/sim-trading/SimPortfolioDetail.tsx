@@ -83,9 +83,12 @@ export interface Position {
 interface Props {
   portfolioId: string;
   onBack: () => void;
+  embedded?: boolean;
+  onOptions?: (ticker: string) => void;
+  onChanged?: () => void;
 }
 
-export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
+export function SimPortfolioDetail({ portfolioId, onBack, embedded = false, onOptions, onChanged }: Props) {
   const { user } = useAuth();
   const { checkAndExecuteOrders } = useOrderExecution();
   const [portfolio, setPortfolio] = useState<SimPortfolio | null>(null);
@@ -254,7 +257,7 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
                 // Prefer last_price (actual trade), then mid of bid/ask, then fallback
                 const lastTrade = match.last_price > 0 ? match.last_price : null;
                 const midPrice = (match.bid > 0 && match.ask > 0) ? Math.round(((match.bid + match.ask) / 2) * 100) / 100 : null;
-                pos.current_price = lastTrade ?? midPrice ?? pos.avg_cost;
+                pos.current_price = lastTrade ?? midPrice ?? null;
               }
             }
           }
@@ -273,7 +276,7 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
       if (pos.instrument_type === 'stock') {
         const quote = quotes.get(pos.ticker.toUpperCase());
         if (quote) {
-          pos.current_price = quote.price ?? null;
+          pos.current_price = quote.price > 0 ? quote.price : null;
           if (pos.current_price !== null) {
             pos.current_value = pos.current_price * absQty;
             if (isShort) {
@@ -282,19 +285,19 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
             } else {
               pos.pnl = pos.current_value - pos.total_cost;
             }
-            pos.pnl_pct = pos.total_cost > 0 ? (pos.pnl / pos.total_cost) * 100 : 0;
+            pos.pnl_pct = pos.total_cost > 0 ? (pos.pnl / pos.total_cost) * 100 : null;
           }
         }
       } else {
         // Option: use fetched live price, or fall back to avg_cost
-        if (pos.current_price == null) pos.current_price = pos.avg_cost;
+        if (pos.current_price == null) continue;
         pos.current_value = pos.current_price * absQty * pos.contract_multiplier;
         if (isShort) {
           pos.pnl = (pos.avg_cost - pos.current_price) * absQty * pos.contract_multiplier;
         } else {
           pos.pnl = pos.current_value - pos.total_cost;
         }
-        pos.pnl_pct = pos.total_cost > 0 ? (pos.pnl / pos.total_cost) * 100 : 0;
+        pos.pnl_pct = pos.total_cost > 0 ? (pos.pnl / pos.total_cost) * 100 : null;
       }
     }
 
@@ -313,8 +316,8 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
 
   // Record daily snapshot for historical tracking
   useEffect(() => {
-    if (!portfolio || positions.length === 0 && portfolio.cash_balance === portfolio.initial_capital) return;
-    const totalPosValue = positions.reduce((sum, p) => sum + (p.current_value || 0), 0);
+    if (!portfolio || loading || positions.some(p => p.current_value == null) || positions.length === 0 && portfolio.cash_balance === portfolio.initial_capital) return;
+    const totalPosValue = positions.reduce((sum, p) => sum + (p.current_value || 0) * (p.quantity < 0 ? -1 : 1), 0);
     const totalVal = portfolio.cash_balance + totalPosValue;
     const today = new Date().toISOString().split('T')[0];
 
@@ -335,7 +338,7 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
       }
     };
     recordSnapshot();
-  }, [portfolio, positions]);
+  }, [portfolio, positions, loading]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -352,7 +355,8 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
   const handleClosePosition = async (pos: Position) => {
     if (!portfolio || !user) return;
     const multiplier = pos.instrument_type === 'option' ? pos.contract_multiplier : 1;
-    const sellPrice = pos.current_price || pos.avg_cost;
+    if (pos.current_price == null || pos.current_price <= 0) { toast.error('No current price available. Nothing was sold.'); return; }
+    const sellPrice = pos.current_price;
     const totalProceeds = sellPrice * pos.quantity * multiplier;
 
     const { error: tradeErr } = await supabase.from('sim_trades').insert({
@@ -396,6 +400,7 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
       setReflectionOpen(true);
 
       fetchData();
+      onChanged?.();
     }
   };
 
@@ -406,6 +411,7 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
       toast.error('Failed to delete portfolio');
     } else {
       toast.success('Portfolio deleted');
+      onChanged?.();
       onBack();
     }
   };
@@ -419,7 +425,8 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
   const handleSellPartial = async (pos: Position, qty: number) => {
     if (!portfolio || !user) return;
     const multiplier = pos.instrument_type === 'option' ? pos.contract_multiplier : 1;
-    const sellPrice = pos.current_price || pos.avg_cost;
+    if (pos.current_price == null || pos.current_price <= 0) { toast.error('No current price available. Nothing was sold.'); return; }
+    const sellPrice = pos.current_price;
     const totalProceeds = sellPrice * qty * multiplier;
 
     const { error: tradeErr } = await supabase.from('sim_trades').insert({
@@ -455,7 +462,8 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
     return <div className="text-muted-foreground text-center py-8 sm:py-10 md:py-12">Loading simulation...</div>;
   }
 
-  const totalPositionsValue = positions.reduce((sum, p) => sum + (p.current_value || 0), 0);
+  const completeQuotes = positions.every(p => p.current_value != null);
+  const totalPositionsValue = positions.reduce((sum, p) => sum + (p.current_value || 0) * (p.quantity < 0 ? -1 : 1), 0);
   const totalPositionsCost = positions.reduce((sum, p) => sum + p.total_cost, 0);
   const totalPortfolioValue = portfolio.cash_balance + totalPositionsValue;
   const totalPnL = totalPortfolioValue - portfolio.initial_capital;
@@ -466,15 +474,15 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={onBack}>
+      <div className="flex flex-wrap items-center gap-4">
+        {!embedded && <Button variant="ghost" size="icon" onClick={onBack}>
           <ArrowLeft className="w-5 h-5" />
-        </Button>
+        </Button>}
         <div className="flex-1">
-          <h1 className="text-2xl font-bold text-foreground">{portfolio.name}</h1>
+          {!embedded && <h1 className="text-2xl font-bold text-foreground">{portfolio.name}</h1>}
           <p className="text-sm text-muted-foreground">Paper Trading Simulation</p>
         </div>
-        <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing}>
+        <Button variant="outline" size="sm" onClick={async () => { await handleRefresh(); onChanged?.(); }} disabled={refreshing}>
           <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
         </Button>
         <TradeDialog
@@ -484,7 +492,7 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
           cashBalance={portfolio.cash_balance}
           currentPortfolioValue={totalPortfolioValue}
           positions={positions}
-          onComplete={handleTradeComplete}
+          onComplete={() => { handleTradeComplete(); onChanged?.(); }}
         />
         <AlertDialog>
           <AlertDialogTrigger asChild>
@@ -505,8 +513,8 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
         </AlertDialog>
       </div>
 
-      <Tabs defaultValue="chart">
-        <TabsList className="w-full flex flex-wrap justify-start">
+      <Tabs defaultValue={embedded ? "positions" : "chart"}>
+        <TabsList className="w-full h-auto flex flex-wrap justify-start gap-1">
           <TabsTrigger value="chart">Chart</TabsTrigger>
           <TabsTrigger value="positions">Positions ({positions.length})</TabsTrigger>
           <TabsTrigger value="orders">
@@ -521,7 +529,7 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
         </TabsList>
 
         {/* Summary Cards - always visible */}
-        <div className="grid gap-3 grid-cols-2 md:grid-cols-5 mt-4">
+        {!embedded && <div className="grid gap-3 grid-cols-2 md:grid-cols-5 mt-4">
           <Card>
             <CardContent className="pt-4 pb-3">
               <p className="text-xs text-muted-foreground">Portfolio Value</p>
@@ -561,6 +569,9 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
           </Card>
         </div>
 
+        }
+        {embedded && <p className="text-sm mt-4">Paper cash: ${portfolio.cash_balance.toLocaleString(undefined, {maximumFractionDigits:2})}{!completeQuotes && " · Some position quotes are not available yet."}</p>}
+
         {/* Strategy signal badge */}
         {portfolio.strategy_name && (
           <div className="flex items-center gap-2 px-1 mt-4">
@@ -585,7 +596,7 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
               />
             </TabsContent>
             <TabsContent value="positions" className="mt-0">
-              <PositionsTable positions={positions} onClose={handleClosePosition} onRowClick={handlePositionClick} />
+              <PositionsTable positions={positions} onClose={handleClosePosition} onRowClick={handlePositionClick} onOptions={onOptions} />
             </TabsContent>
             <TabsContent value="orders" className="mt-0">
               <PendingOrdersTab orders={pendingOrders} onRefresh={fetchData} />
@@ -594,7 +605,7 @@ export function SimPortfolioDetail({ portfolioId, onBack }: Props) {
               <TradeHistory trades={trades} />
             </TabsContent>
             <TabsContent value="performance" className="mt-0">
-              <SimPortfolioAnalytics portfolioId={portfolioId} initialCapital={portfolio.initial_capital} trades={trades} positions={positions} currentValue={totalPortfolioValue} cashBalance={portfolio.cash_balance} />
+              {!completeQuotes ? <p>— · Complete price coverage is needed for portfolio analytics.</p> : <SimPortfolioAnalytics portfolioId={portfolioId} initialCapital={portfolio.initial_capital} trades={trades} positions={positions} currentValue={totalPortfolioValue} cashBalance={portfolio.cash_balance} />}
             </TabsContent>
             <TabsContent value="journal" className="mt-0">
               <PortfolioJournal

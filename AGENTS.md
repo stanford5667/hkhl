@@ -60,4 +60,8 @@
 - Stock-only chart fetching lives in `useStockChartData`, separate from the existing dashboard hook; it uses verified Polygon aggregates without synthetic fallback.
 - Chart preference writes are serialized and update only chart settings; independent `price_level` alerts survive trade-decision saves and reuse the daily alert checker.
 
-- Investments Builder and Sim Trading render together without mode tabs in `InvestmentsHub`; legacy practice links scroll to practice and `?sim=` opens that account, preserving builder state while users practice the built mix.
+- InvestmentsHub owns one portfolio lifecycle (welcome → guided mix → historical results → draft/live detail); both builder and sim routes use it and legacy `?sim=` opens Live tracking, so paper trading is a stage of the saved portfolio, not a second tool.
+- Unified investment math lives in `lib/investments/portfolio`; owner-checked transactional commands save/start portfolios and add portfolio options together with cash, so partial writes cannot create an incomplete paper account.
+- Portfolio options use real side quotes and controlled expiry payoff math; missing quotes remain unavailable and covered-call shares are checked on save, so modeled payoffs never become invented trade prices.
+
+- Investment historical charts request the optional exact compounded series from `ai-calculate-metrics`; headline metrics and chart use the same return path, preventing independent-fetch drift while other callers retain their current response.

@@ -5,12 +5,14 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Loader2 } from 'lucide-react';
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } from 'recharts';
+import { ResponsiveContainer, AreaChart, Area, LineChart, Line, Legend, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } from 'recharts';
 import { supabase } from '@/integrations/supabase/client';
 import { Explainer } from './Explainer';
 
 interface Props {
   ticker: string;
+  portfolioPayoff?: { price: number; holding: number; combined: number }[];
+  portfolioLabel?: string;
 }
 
 type StrategyType = 'long-call' | 'long-put' | 'bull-call-spread' | 'bear-put-spread' | 'iron-condor' | 'covered-call' | 'straddle' | 'strangle';
@@ -39,7 +41,7 @@ const STRATEGIES: Record<StrategyType, { label: string; description: string; leg
   'strangle': { label: 'Long Strangle', description: 'Buy a call and put at different strikes. Similar to straddle but cheaper.', legs: 'both' },
 };
 
-export function PnLDiagram({ ticker }: Props) {
+function StandalonePnLDiagram({ ticker }: Props) {
   const [strategy, setStrategy] = useState<StrategyType>('long-call');
   const [spotPrice, setSpotPrice] = useState('');
   const [loading, setLoading] = useState(true);
@@ -485,4 +487,10 @@ export function PnLDiagram({ ticker }: Props) {
       </div>
     </div>
   );
+}
+
+/** Controlled portfolio payoff bypasses the standalone model's editable premiums and uses verified side quotes. */
+export function PnLDiagram({ ticker, portfolioPayoff, portfolioLabel }: Props) {
+  if (portfolioPayoff !== undefined) return <ResponsiveContainer width="100%" height="100%"><LineChart data={portfolioPayoff}><CartesianGrid stroke="hsl(var(--border))"/><XAxis dataKey="price" tick={{fontSize:12}} tickFormatter={v=>`$${Math.round(v)}`}/><YAxis tick={{fontSize:12}} tickFormatter={v=>`$${Math.round(v)}`}/><Tooltip formatter={(v:number)=>`$${v.toFixed(2)}`} contentStyle={{background:'hsl(var(--card))'}}/><Legend/><Line dataKey="holding" name="Just holding shares" dot={false} stroke="hsl(var(--muted-foreground))"/><Line dataKey="combined" name={portfolioLabel ?? 'With this option'} dot={false} stroke="hsl(var(--primary))" strokeWidth={2}/></LineChart></ResponsiveContainer>;
+  return <StandalonePnLDiagram ticker={ticker}/>;
 }

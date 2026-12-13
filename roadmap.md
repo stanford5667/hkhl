@@ -1,4 +1,9 @@
 # Roadmap
+## Unified Investments Builder
+- [ ] Add owner-only portfolio stages, saved mixes and atomic paper-tracking commands
+- [ ] Replace stacked tools with welcome, guided build, results and portfolio detail
+- [ ] Integrate holdings-led Protect & earn using real option chains
+- [ ] Verify guest and signed-in flows, legacy links, mobile layout and regression tests
 ## Signed-out homepage
 - [x] Add a guest-only homepage at / while signed-in users keep the existing Research page
 - [x] Add hero, path picker, workflow, three-strategy demo, proof, plan comparison, FAQ, CTA and legal footer

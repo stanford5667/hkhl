@@ -1,3 +1,4 @@
+import { buildPortfolioSeries } from "./portfolioSeries.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { logApiUsage, startTimer, getElapsedMs, estimateCost } from "../_shared/api-usage-logger.ts";
@@ -17,6 +18,7 @@ interface CalculationRequest {
   riskFreeRate?: number;
   includeAIAnalysis?: boolean;
   generateTraces?: boolean;
+  includeSeries?: boolean;
 }
 
 interface PortfolioMetrics {
@@ -99,7 +101,8 @@ serve(async (req) => {
       investableCapital = 100000,
       riskFreeRate = 0.05,
       includeAIAnalysis = true,
-      generateTraces = false
+      generateTraces = false,
+      includeSeries = false
     } = request;
     
     tickerCount = tickers?.length || 0;
@@ -139,7 +142,7 @@ serve(async (req) => {
       .gt('expires_at', new Date().toISOString())
       .single();
     
-    if (cached && !generateTraces) {
+    if (cached && !generateTraces && !includeSeries) {
       console.log('[AICalculate] Cache hit! Returning cached results');
       fromCache = true;
       
@@ -313,6 +316,9 @@ serve(async (req) => {
       maxDD: metrics.maxDrawdown.toFixed(2)
     });
     
+    // Expose the exact return path used above, only when the portfolio experience requests it.
+    const portfolioSeries = includeSeries ? buildPortfolioSeries(commonDates[0], portfolioReturns, investableCapital) : undefined;
+
     // Generate calculation traces if requested
     let traces: CalculationTrace[] | undefined;
     if (generateTraces) {
@@ -372,6 +378,7 @@ serve(async (req) => {
       JSON.stringify({
         success: true,
         fromCache: false,
+        portfolioSeries,
         metrics,
         traces,
         aiAnalysis,
