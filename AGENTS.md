@@ -67,6 +67,6 @@
 
 - Investment historical charts request the optional exact compounded series from `ai-calculate-metrics`; headline metrics and chart use the same return path, preventing independent-fetch drift while other callers retain their current response.
 
-- Research owns its product showcase and route-specific metadata; real WebP screenshots stay in `public/screenshots` with refresh notes, while Home retains the signed-out root content to isolate the two audiences.
+- Research owns its product showcase and route-specific metadata; signed-out 2x feature close-ups stay in `public/screenshots` with refresh notes and numbered overlays rendered by Research. Showcase tabs/content share a 1100px wrapper; bands span the content area. Home retains the signed-out root to isolate audiences.
 - Stock section tabs never overlap or clip: they drop the icon, then use short labels via container queries. `scripts/visual/stock_layout_check.py` guards 1024–1440px and phone.
 - Firecrawl calls use the v2 API and read search results from `data.web` (normalized to a flat array); v1 was retired and returns 410.
