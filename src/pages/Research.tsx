@@ -1,13 +1,12 @@
 import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, BookOpen, ChartCandlestick, FlaskConical, PieChart } from "lucide-react";
+import { ArrowRight, BookOpen, ChartCandlestick, PieChart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const SCREENS = [
   { id: "research", title: "Research with AI", subtitle: "Guided answers on any stock", image: "stock-business", caption: "Stock research · Is it a healthy business?", alt: "AAPL Business tab showing SEC financial measures, five-year trends and the Should I own AAPL decision panel", icon: ChartCandlestick },
   { id: "portfolio", title: "Build a portfolio", subtitle: "Templates, sliders, instant estimate", image: "portfolio", caption: "Investments Builder", alt: "Investments Builder historical results for a Classic 60/40 mix, with portfolio growth versus cash and risk metrics", icon: PieChart },
-  { id: "test", title: "Test an idea", subtitle: "See how it would have done", image: "strategy-test", caption: "Strategy test · Buy the Dip on AAPL", alt: "Real AAPL Buy the Dip RSI strategy backtest, showing historical returns, execution costs and an equity curve versus buy and hold", icon: FlaskConical },
   { id: "learn", title: "Learn", subtitle: "92 lessons from fund managers", image: "academy", caption: "Academy · Investment Masterclass", alt: "Investment Masterclass course header with four modules, 92 lessons, lesson preview and membership card", icon: BookOpen },
 ] as const;
 
@@ -17,7 +16,7 @@ function ProductWindow({ image, caption, alt, eager = false, className = "" }: {
       <span className="flex shrink-0 gap-1.5" aria-hidden="true">{[0, 1, 2].map(dot => <span key={dot} className="h-2 w-2 rounded-full bg-muted-foreground/50" />)}</span>
       <span className="min-w-0 text-xs font-medium leading-5 text-muted-foreground">{caption}</span>
     </figcaption>
-    <img src={`/screenshots/${image}.webp`} alt={alt} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} decoding="async" width={image === "decision" ? 466 : image === "academy" ? 1104 : image === "portfolio" ? 900 : image === "strategy-test" ? 596 : 1184} height={image === "decision" ? 848 : image === "academy" ? 1100 : image === "portfolio" ? 800 : image === "strategy-test" ? 949 : 1015} className="block h-auto w-full" />
+    <img src={`/screenshots/${image}.webp`} alt={alt} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} decoding="async" width={image === "decision" ? 466 : image === "academy" ? 1104 : image === "portfolio" ? 900 : 1184} height={image === "decision" ? 848 : image === "academy" ? 1100 : image === "portfolio" ? 800 : 1015} className="block h-auto w-full" />
   </figure>;
 }
 
@@ -59,7 +58,7 @@ export default function ResearchPage() {
       <section aria-labelledby="action-heading" className="mt-16 sm:mt-24">
         <header className="mb-6 text-center"><h2 id="action-heading" className="font-display text-3xl font-bold sm:text-4xl">See it in action</h2><p className="mt-3 text-base text-muted-foreground">The real screens, not a feature list. Click through.</p></header>
         <Tabs value={selected} onValueChange={value => setParams(previous => { const next = new URLSearchParams(previous); next.set("showcase", value); return next; }, { replace: true, preventScrollReset: true })}>
-          <TabsList aria-label="See it in action" style={{ background: "transparent", border: 0, borderRadius: 0, padding: 0, overflow: "visible" }} className="grid h-auto w-full grid-cols-2 gap-2 md:grid-cols-4">
+          <TabsList aria-label="See it in action" style={{ background: "transparent", border: 0, borderRadius: 0, padding: 0, overflow: "visible" }} className="grid h-auto w-full grid-cols-3 gap-2">
             {SCREENS.map(screen => <TabsTrigger key={screen.id} value={screen.id} style={{ borderRadius: 12, background: selected === screen.id ? "hsl(var(--cta) / 0.1)" : "hsl(var(--card))", borderColor: selected === screen.id ? "hsl(var(--cta))" : "hsl(var(--border))", color: "hsl(var(--foreground))" }} className="h-full min-h-[100px] min-w-0 flex-col items-start justify-start gap-2 whitespace-normal border p-4 text-left focus-visible:ring-2 focus-visible:ring-cta">
               <span className="flex items-center gap-2 text-sm font-semibold"><screen.icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />{screen.title}</span><span className="text-xs font-normal leading-5 text-muted-foreground">{screen.subtitle}</span>
             </TabsTrigger>)}
