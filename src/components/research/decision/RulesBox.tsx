@@ -35,7 +35,7 @@ export function RulesBox({ ticker, mode, rows, solved, rules, account, onEdit, s
   const s = split(account, rules.tradingPct);
   const part: Scope = mode === 'trade' ? 'trading' : 'core';
   const groups: { scope: Scope; title: string }[] = [{ scope: 'shared', title: 'Shared · whole account' }, { scope: part, title: mode === 'trade' ? `Trading part · ${usd(s.trading)}` : `Long-term part · ${usd(s.longTerm)}` }];
-  return <section aria-label="Your rules" className="space-y-3 border-t border-border pt-3 text-xs">
+  return <section aria-label="Your rules" className="space-y-4 pt-3 text-xs">
     <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Your rules · <button type="button" className={cn('text-cta hover:underline', FOCUS)} onClick={onEdit}>{PRESET_LABEL[rules.preset]} ▸</button></h3>
       <Button variant="link" className="h-auto p-0 text-xs" onClick={onEdit}>Edit rules</Button></div>
     <SplitBar account={account} tradingPct={rules.tradingPct} />

@@ -1,6 +1,8 @@
 import { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useStockViewMode } from '@/hooks/useStockViewMode';
+import { shortCompanyDescription } from '@/lib/decision/shortVersion';
 import { TrendingUp, TrendingDown, Star, Plus } from 'lucide-react';
 import {
   LayoutDashboard, 
@@ -66,6 +68,7 @@ export function StockDetailLayout({
   sector,
   headerCenter, quoteSource, hideTabs, headerMarket,
 }: StockDetailLayoutProps) {
+  const { mode, setMode } = useStockViewMode();
   const isPositive = (changePercent ?? change ?? 0) >= 0;
   const btn = 'inline-flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border px-2 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
@@ -123,12 +126,15 @@ export function StockDetailLayout({
                 {priceGroup}
               </div>
               {headerCenter && <div className="mt-3 min-w-0 overflow-x-auto scrollbar-hide">{headerCenter}</div>}
-              <div className="group mt-3 border-t border-border pt-3">
+              <div role="group" aria-label="Stock display" className="mt-3 inline-grid grid-cols-2 gap-1 rounded-lg bg-secondary/40 p-1">
+                {(['simple', 'detailed'] as const).map(v => <button key={v} type="button" aria-pressed={mode === v} onClick={() => setMode(v)} className={cn('rounded-md px-4 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', mode === v ? 'bg-secondary text-foreground' : 'text-muted-foreground')}>{v === 'simple' ? 'Simple' : 'Detailed'}</button>)}
+              </div>
+              <div className="group mt-3">
                 <details key={ticker}>
                   <summary className="cursor-pointer text-xs font-semibold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">What the company does</summary>
                   <p className="mt-2 max-h-40 overflow-y-auto text-sm leading-5 text-foreground">{companyDescription?.trim() || '— · Not available yet'}</p>
                 </details>
-                <p className="mt-2 line-clamp-2 text-sm leading-5 text-muted-foreground group-has-[[open]]:hidden">{companyDescription?.trim() || '— · Not available yet'}</p>
+                <p className="mt-2 text-sm leading-5 text-muted-foreground group-has-[[open]]:hidden">{shortCompanyDescription(companyDescription)}</p>
               </div>
             </div>
           </div>

@@ -92,3 +92,8 @@
 - [x] Update final copy, eight-section order, aligned showcase, numbered close-ups and color bands only on Research
 - [x] Capture signed-out 2x stock, portfolio and academy close-ups; refresh screenshot instructions
 - [x] Check desktop 1280/1440 and phone 390: aligned tabs, search opens, final copy, decoded images, no split words or horizontal clipping; build OK
+
+## Simple stock research
+- [ ] Add deterministic short version, compact header and persisted Simple/Detailed selection
+- [ ] Simplify chart and rules; group heavy evidence in Dig deeper; replace Business table with cards
+- [ ] Test missing data and layout at desktop/phone sizes; refresh signed-out Simple screenshots

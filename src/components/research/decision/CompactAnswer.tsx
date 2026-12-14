@@ -42,7 +42,7 @@ export function CompactAnswer(p: Props) {
   const askFirst = p.learn && q.learn && p.guess == null;
   const kind = q.audit.steps.some(s => s.kind === 'calculated') ? 'calculated' : q.audit.steps.some(s => s.kind === 'provider') ? 'provider' : 'user';
   return (
-    <article aria-labelledby={`q-${q.id}`} className="rounded-xl border border-border bg-secondary/20 p-3">
+    <article aria-labelledby={`q-${q.id}`} className="rounded-xl bg-secondary/25 p-3">
       <h3 id={`q-${q.id}`} className={p.eyebrow ? 'text-xs font-semibold uppercase tracking-wide text-muted-foreground' : 'text-[15px] font-semibold leading-snug text-foreground'}>{q.title}</h3>
       {askFirst ? (
         <div className="mt-2 space-y-2">
@@ -70,7 +70,7 @@ export function CompactAnswer(p: Props) {
         {p.accountMissing && <Button variant="link" className="h-auto whitespace-normal p-0 text-left text-xs" onClick={p.onAccount}>Add your account size to see this as % of your account</Button>}
       </>}
       <Button variant="link" type="button" aria-expanded={details} onClick={() => setDetails(d => !d)} className={cn('mt-1 h-auto p-0 text-xs text-cta', FOCUS)}>{details ? 'Hide details ▴' : 'Show details ▾'}</Button>
-      {details && !askFirst && <div className="mt-2 space-y-3 border-t border-border pt-3">
+      {details && !askFirst && <div className="mt-2 space-y-3 pt-3">
         <span className={cn('text-xs font-medium', q.quality === 'thin' ? 'text-warning' : 'text-muted-foreground')}>{QUALITY_LABEL[q.quality]}</span>
         {q.tiles.length > 0 && <div className="grid grid-cols-2 gap-2">
           {q.tiles.map(t => (

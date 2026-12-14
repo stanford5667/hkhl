@@ -45,6 +45,29 @@ export function trendTone(m: Measure, t: Trend): 'good' | 'bad' | 'unknown' {
 }
 
 const WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five'];
+/** Only directional measures with a real comparison enter the health verdict. */
+export function peerHealth(values: Record<string, number | null>, peer: Record<string, { median: number | null }>) {
+  let count = 0, worse = 0;
+  for (const m of MEASURES) {
+    if (m.better === 'neutral') continue;
+    const value = values[m.id === 'fcf' ? 'fcf_margin' : m.id] ?? null;
+    const vs = compareToPeers(value, peer[m.peerKey]?.median ?? null, m.id === 'fcf' ? 'pct' : m.kind);
+    if (!vs) continue;
+    count++;
+    if (vs !== 'near' && (vs === 'above') !== (m.better === 'higher')) worse++;
+  }
+  return { count, worse, text: count ? `${worse} of ${count} worse than peers` : 'Peer comparison unavailable' };
+}
+export function shortBusinessNotes(years: { values: Record<string, number | null> }[]) {
+  if (!years.length) return [];
+  const latest = years[years.length - 1].values;
+  const trend = trendOf(years.map(y => y.values.revenue ?? null));
+  const notes: string[] = [];
+  if (trend.dir && trend.dir !== 'flat' && trend.streak > 0) notes.push(`Sales have ${trend.dir === 'down' ? 'shrunk' : 'grown'} ${trend.streak} year${trend.streak === 1 ? '' : 's'} in a row`);
+  else if (trend.dir === 'flat') notes.push('Sales are roughly flat');
+  if (latest.operating_margin != null) notes.push(latest.operating_margin < 0 ? 'the core business lost money last fiscal year' : 'the core business was profitable last fiscal year');
+  return notes;
+}
 const years = (n: number) => `${WORDS[n] ?? n} year${n === 1 ? '' : 's'}`;
 
 export function howToUse(id: MeasureId, vs: VsPeers, t: Trend, latest: number | null): string {

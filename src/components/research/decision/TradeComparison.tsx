@@ -103,7 +103,7 @@ export function TradeComparison({
   return (
     <section
       aria-label="Compared with alternatives"
-      className="space-y-3 border-t border-border pt-4"
+      className="space-y-3 pt-4"
     >
       <div className="flex justify-between gap-3">
         <h2 className="text-lg font-semibold">Compared with alternatives</h2>
@@ -123,7 +123,7 @@ export function TradeComparison({
       <div className="overflow-x-auto">
         <table className="w-full min-w-[950px] text-left text-xs">
           <thead>
-            <tr className="border-y border-border">
+            <tr className="bg-secondary/30">
               {[
                 "Ticker",
                 ...(ctx.level === "pro"
@@ -281,7 +281,7 @@ function ResultRow({
   return (
     <tr
       className={
-        current ? "border-b border-border bg-cta/10" : "border-b border-border"
+        current ? "bg-cta/10" : "bg-secondary/20"
       }
     >
       <td className="p-3 font-semibold">

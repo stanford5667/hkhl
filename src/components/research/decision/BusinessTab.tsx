@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { useStockBusiness, type BusinessData } from '@/hooks/useStockResearchTabs';
-import { MEASURES, compareToPeers, howToUse, trendOf, trendTone, type Measure } from '@/lib/decision/fundamentalNotes';
+import { MEASURES, compareToPeers, howToUse, trendOf, trendTone, peerHealth, type Measure } from '@/lib/decision/fundamentalNotes';
 import type { Audit } from '@/lib/decision/provenance';
 import { MathDialog } from './MathDialog';
 import { FOCUS } from './ui';
@@ -16,6 +16,16 @@ export const fmtMeasure = (kind: Measure['kind'], v: number | null | undefined) 
   return a >= 1e9 ? `${s}$${(a / 1e9).toFixed(1)}B` : a >= 1e6 ? `${s}$${(a / 1e6).toFixed(0)}M` : `${s}$${a.toFixed(0)}`;
 };
 const VS_TEXT = { above: 'Above peers', near: 'Near peers', below: 'Below peers' } as const;
+
+function PeerBar({ value, median, label }: { value: number | null; median: number | null; label: string }) {
+  if (value == null || median == null) return <p className="text-xs text-muted-foreground">Peer comparison unavailable</p>;
+  const lo = Math.min(0, value, median), hi = Math.max(0, value, median), span = hi - lo || 1;
+  const at = (v: number) => 5 + (v - lo) / span * 90;
+  return <div className="space-y-1.5"><div className="relative h-1.5 rounded-full bg-secondary" aria-hidden="true">
+    <div className="absolute h-full rounded-full bg-cta/70" style={{ left: `${Math.min(at(0), at(value))}%`, width: `${Math.max(1, Math.abs(at(value) - at(0)))}%` }} />
+    <span className="absolute -top-1 h-3.5 w-0.5 bg-white" style={{ left: `${at(median)}%` }} />
+  </div><p className="text-xs text-muted-foreground">Peers {label}</p></div>;
+}
 
 function Sparkline({ values, tone }: { values: (number | null)[]; tone: 'good' | 'bad' | 'unknown' }) {
   const v = values.map(x => (x == null || !Number.isFinite(x) ? null : x));
@@ -66,33 +76,34 @@ export function BusinessTab({ ticker, pro }: { ticker: string; pro: boolean }) {
   if (q.isLoading) return <div className="space-y-2 p-1" aria-busy="true"><p className="text-sm text-muted-foreground">Reading SEC filings…</p>{[...Array(5)].map((_, i) => <Skeleton key={i} className="h-10" />)}</div>;
   if (q.error || !d?.available) return <p className="p-2 text-sm text-muted-foreground">— · Not available yet. {d?.reason ?? 'SEC data could not be loaded.'}</p>;
   const company = d.name ?? ticker;
+  const health = peerHealth(d.years[d.years.length - 1]?.values ?? {}, d.peer);
+  const groups = [
+    { title: 'Growth', ids: ['revenue', 'revenue_growth'] },
+    { title: 'Profitability', ids: ['gross_margin', 'operating_margin'] },
+    { title: 'Cash & investment', ids: ['fcf', 'capex_pct'] },
+    { title: 'Balance sheet', ids: ['debt_equity', 'share_change', 'rnd_pct'] },
+  ];
   const valueTone = (m: Measure, vs: string | null) => !vs || vs === 'near' || m.better === 'neutral' ? 'text-foreground' : (vs === 'above') === (m.better === 'higher') ? 'text-success' : 'text-destructive';
   return (
     <div className="space-y-3 p-1">
       <div>
         <h2 className="text-base font-semibold">Is it a healthy business?</h2>
-        <p className="text-xs text-muted-foreground">Compared with {d.peerCount} similar companies (same SEC industry) · each row: how to use it</p>
+        <p className="mt-2 inline-flex rounded-full bg-secondary/60 px-3 py-1 text-xs font-medium">{health.text}</p>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead><tr className="border-b border-border text-left text-xs text-muted-foreground">
-            <th className="py-2 pr-2 font-medium">Measure</th><th className="py-2 pr-2 font-medium">{ticker}</th><th className="py-2 pr-2 font-medium">Peer median</th><th className="py-2 pr-2 font-medium">5 years</th><th className="py-2 font-medium">How to use it</th>
-          </tr></thead>
-          <tbody>{rows.map(({ m, series, latest, vs, tone, note }) => (
-            <tr key={m.id} className="border-b border-border/60 align-top">
-              <td className="py-2 pr-2"><div className="font-medium">{pro ? m.pro : m.plain}</div><div className="text-xs text-muted-foreground">{m.sub}</div></td>
-              <td className="py-2 pr-2">
-                <button type="button" className={cn('rounded text-left font-semibold tabular-nums underline-offset-2 hover:underline', FOCUS, valueTone(m, vs))} onClick={() => setAudit({ title: `${m.plain} · ${ticker}`, audit: rowAudit(d, m, company) })}
-                  aria-label={`${m.plain} ${fmtMeasure(m.kind, latest)}, ${vs ? VS_TEXT[vs] : 'no peer comparison'}. Check the math`}>{fmtMeasure(m.kind, latest)}</button>
-                {m.id === 'fcf' && <div className="text-xs text-muted-foreground">{fmtMeasure('pct', d.years[d.years.length - 1]?.values.fcf_margin)} of sales</div>}
-                <div className="text-xs text-muted-foreground">{vs ? VS_TEXT[vs] : '—'}</div>
-              </td>
-              <td className="py-2 pr-2 tabular-nums">{fmtMeasure(m.id === 'fcf' ? 'pct' : m.kind, d.peer[m.peerKey]?.median)}{m.id === 'fcf' && d.peer[m.peerKey]?.median != null && <div className="text-xs text-muted-foreground">of sales</div>}</td>
-              <td className="py-2 pr-2"><Sparkline values={series} tone={tone} /><div className="text-xs text-muted-foreground">{tone === 'good' ? 'Improving' : tone === 'bad' ? 'Worsening' : ''}</div></td>
-              <td className="py-2 text-xs leading-snug">{note} <button type="button" className={cn('ml-1 whitespace-nowrap text-cta hover:underline', FOCUS)} onClick={() => setAudit({ title: `${m.plain} · ${ticker}`, audit: rowAudit(d, m, company) })}>Check the math ▸</button></td>
-            </tr>))}</tbody>
-        </table>
-      </div>
+      {groups.map(g => <section key={g.title} className="space-y-3">
+        <h3 className="pt-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{g.title}</h3>
+        <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">{rows.filter(r => g.ids.includes(r.m.id)).map(({ m, series, latest, vs, tone, note }) => {
+          const median = d.peer[m.peerKey]?.median ?? null;
+          const cmp = m.id === 'fcf' ? d.years[d.years.length - 1]?.values.fcf_margin ?? null : latest;
+          return <article key={m.id} className="min-w-0 space-y-4 rounded-2xl bg-secondary/35 p-4">
+            <div className="flex items-start justify-between gap-3"><h4 className="text-sm font-medium">{pro ? m.pro : m.plain}</h4><div className="shrink-0" aria-label={`5-year trend: ${tone === 'good' ? 'improving' : tone === 'bad' ? 'worsening' : 'not judged'}`}><Sparkline values={series.slice(-5)} tone={tone} /></div></div>
+            <div className="flex flex-wrap items-center gap-2"><span className={cn('font-mono text-2xl', valueTone(m, vs))}>{fmtMeasure(m.kind, latest)}</span><span className="rounded-full bg-secondary/70 px-2 py-1 text-xs">{vs ? VS_TEXT[vs] : 'No peers'}</span></div>
+            <PeerBar value={cmp} median={median} label={`${fmtMeasure(m.id === 'fcf' ? 'pct' : m.kind, median)}${m.id === 'fcf' ? ' of sales' : ''}`} />
+            <p className="text-sm leading-5 text-muted-foreground">{note.match(/^.*?[.!?](?:\s|$)/)?.[0]?.trim() ?? note}</p>
+            <button type="button" className={cn('text-xs text-cta hover:underline', FOCUS)} onClick={() => setAudit({ title: `${m.plain} · ${ticker}`, audit: rowAudit(d, m, company) })}>Check the math ▸</button>
+          </article>;
+        })}</div>
+      </section>)}
       <p className="text-xs text-muted-foreground">
         Sources: {company} {d.filings.tenK ? <a className="underline" href={d.filings.tenK.url} target="_blank" rel="noreferrer">10-K FY{d.years[d.years.length - 1]?.fy}</a> : '10-K'}
         {d.filings.tenQ && <> and latest <a className="underline" href={d.filings.tenQ.url} target="_blank" rel="noreferrer">10-Q ({d.filings.tenQ.period})</a></>} (SEC) · peers: {d.peerCount} companies in the same SEC industry · values are fiscal years from 10-K filings.

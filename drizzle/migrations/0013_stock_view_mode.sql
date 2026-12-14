@@ -1,0 +1,1 @@
+ALTER TABLE public.user_page_preferences ADD COLUMN IF NOT EXISTS stock_view_mode text DEFAULT 'simple' CHECK (stock_view_mode IN ('simple', 'detailed'));
