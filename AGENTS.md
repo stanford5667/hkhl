@@ -65,3 +65,5 @@
 - Portfolio options use real side quotes and controlled expiry payoff math; missing quotes remain unavailable and covered-call shares are checked on save, so modeled payoffs never become invented trade prices.
 
 - Investment historical charts request the optional exact compounded series from `ai-calculate-metrics`; headline metrics and chart use the same return path, preventing independent-fetch drift while other callers retain their current response.
+
+- Research owns its product showcase and route-specific metadata; real WebP screenshots stay in `public/screenshots` with refresh notes, while Home retains the signed-out root content to isolate the two audiences.
