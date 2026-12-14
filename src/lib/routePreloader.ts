@@ -15,7 +15,6 @@ const routeImports: Record<string, () => Promise<any>> = {
   '/discovery': () => import('../pages/DiscoveryHub'),
   '/asset-research': () => import('../pages/AssetResearch'),
   '/backtester': () => import('../pages/Backtester'),
-  '/quant-lab': () => import('../pages/QuantLab'),
   '/market-intel': () => import('../pages/MarketIntel'),
   '/settings': () => import('../pages/Settings'),
   '/academy': () => import('../pages/Academy'),

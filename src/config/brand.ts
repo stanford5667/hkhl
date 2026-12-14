@@ -64,11 +64,6 @@ export const PAGE_CONFIG = {
     icon: 'Activity',
     title: 'Market Intelligence',
   },
-  quantLab: {
-    preset: 'violet' as const,
-    icon: 'FlaskConical',
-    title: 'Trading Lab',
-  },
   investmentPlan: {
     preset: 'violet' as const,
     icon: 'Brain',

@@ -19,16 +19,6 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -39,15 +29,10 @@ import {
   ArrowUp, 
   ArrowDown,
   Search,
-  FlaskConical,
   TrendingUp,
   TrendingDown,
   Minus,
-  LineChart,
-  Gauge,
   Calendar,
-  Zap,
-  ArrowRight,
   Table as TableIcon,
   LayoutGrid,
   ExternalLink,
@@ -59,13 +44,9 @@ import {
   Target,
   Volume2,
   Layers,
-  Settings2,
-  Sparkles,
   ChevronRight,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useNavigate } from 'react-router-dom';
-import { StudyBuilderSheet, STUDY_CONFIG } from './StudyBuilderPanel';
 
 export interface MarketDataRow {
   id: string;
@@ -101,7 +82,6 @@ export function MarketDataTable({
   showStudyActions = true,
   compact = false,
 }: MarketDataTableProps) {
-  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [sortField, setSortField] = useState<SortField>('name');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
@@ -167,14 +147,6 @@ export function MarketDataTable({
       }
       return next;
     });
-  };
-
-  const runStudy = (symbol: string, studyId: string) => {
-    navigate(`/quant-lab?ticker=${symbol}&study=${studyId}`);
-  };
-
-  const openQuantLab = (symbol: string) => {
-    navigate(`/quant-lab?ticker=${symbol}`);
   };
 
   const SortHeader = ({ field, children }: { field: SortField; children: React.ReactNode }) => (
@@ -402,120 +374,7 @@ export function MarketDataTable({
                                   </Tooltip>
                                 </TooltipProvider>
 
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      className="h-7 px-2 gap-1"
-                                    >
-                                      <FlaskConical className="h-4 w-4 text-primary" />
-                                      <span className="text-xs hidden sm:inline">Studies</span>
-                                    </Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end" className="w-56">
-                                    {/* Quick Studies */}
-                                    <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
-                                      Quick Studies
-                                    </div>
-                                    <DropdownMenuItem onClick={() => runStudy(row.symbol, 'rsi_analysis')}>
-                                      <Gauge className="h-4 w-4 mr-2 text-emerald-500" />
-                                      RSI Analysis
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={() => runStudy(row.symbol, 'moving_average_analysis')}>
-                                      <LineChart className="h-4 w-4 mr-2 text-blue-500" />
-                                      Moving Averages
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={() => runStudy(row.symbol, 'volatility_analysis')}>
-                                      <Zap className="h-4 w-4 mr-2 text-rose-500" />
-                                      Volatility Profile
-                                    </DropdownMenuItem>
-                                    
-                                    <DropdownMenuSeparator />
-                                    
-                                    {/* Categories Submenu */}
-                                    {STUDY_CONFIG.categories.slice(0, 4).map((cat) => {
-                                      const CatIcon = cat.icon;
-                                      const catStudies = STUDY_CONFIG.studies.filter(s => s.category === cat.id);
-                                      
-                                      return (
-                                        <DropdownMenuSub key={cat.id}>
-                                          <DropdownMenuSubTrigger>
-                                            <CatIcon className={cn("h-4 w-4 mr-2", cat.color)} />
-                                            {cat.name}
-                                          </DropdownMenuSubTrigger>
-                                          <DropdownMenuSubContent className="w-48">
-                                            {catStudies.map((study) => {
-                                              const StudyIcon = study.icon;
-                                              return (
-                                                <DropdownMenuItem 
-                                                  key={study.id}
-                                                  onClick={() => runStudy(row.symbol, study.id)}
-                                                >
-                                                  <StudyIcon className="h-4 w-4 mr-2 text-muted-foreground" />
-                                                  {study.name}
-                                                </DropdownMenuItem>
-                                              );
-                                            })}
-                                          </DropdownMenuSubContent>
-                                        </DropdownMenuSub>
-                                      );
-                                    })}
-                                    
-                                    <DropdownMenuSeparator />
-                                    
-                                    {/* Presets */}
-                                    <DropdownMenuSub>
-                                      <DropdownMenuSubTrigger>
-                                        <Sparkles className="h-4 w-4 mr-2 text-amber-500" />
-                                        Quick Presets
-                                      </DropdownMenuSubTrigger>
-                                      <DropdownMenuSubContent className="w-52">
-                                        {STUDY_CONFIG.presets.map((preset) => {
-                                          const PresetIcon = preset.icon;
-                                          return (
-                                            <DropdownMenuItem 
-                                              key={preset.id}
-                                              onClick={() => {
-                                                const params = new URLSearchParams({
-                                                  ticker: row.symbol,
-                                                  studies: preset.studies.join(','),
-                                                });
-                                                navigate(`/quant-lab?${params.toString()}`);
-                                              }}
-                                            >
-                                              <PresetIcon className="h-4 w-4 mr-2 text-primary" />
-                                              <div className="flex-1 min-w-0">
-                                                <div className="text-sm">{preset.name}</div>
-                                                <div className="text-xs text-muted-foreground">{preset.studies.length} studies</div>
-                                              </div>
-                                            </DropdownMenuItem>
-                                          );
-                                        })}
-                                      </DropdownMenuSubContent>
-                                    </DropdownMenuSub>
-                                    
-                                    <DropdownMenuSeparator />
-                                    
-                                    <DropdownMenuItem onClick={() => openQuantLab(row.symbol)}>
-                                      <FlaskConical className="h-4 w-4 mr-2 text-primary" />
-                                      Open Quant Lab
-                                      <ArrowRight className="h-3 w-3 ml-auto text-muted-foreground" />
-                                    </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
-                                
-                                {/* Advanced Study Builder */}
-                                <StudyBuilderSheet
-                                  symbol={row.symbol}
-                                  symbolName={row.name}
-                                  trigger={
-                                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                                      <Settings2 className="h-4 w-4 text-muted-foreground" />
-                                    </Button>
-                                  }
-                                />
-                              </div>
+                                                              </div>
                             </TableCell>
                           )}
                         </TableRow>
@@ -597,46 +456,6 @@ export function MarketDataTable({
 
                     {showStudyActions && (
                       <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="sm" className="h-7 gap-1">
-                              <FlaskConical className="h-3 w-3" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48">
-                            <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
-                              Quick Studies
-                            </div>
-                            <DropdownMenuItem onClick={() => runStudy(row.symbol, 'rsi_analysis')}>
-                              <Gauge className="h-4 w-4 mr-2 text-emerald-500" />
-                              RSI Analysis
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => runStudy(row.symbol, 'moving_average_analysis')}>
-                              <LineChart className="h-4 w-4 mr-2 text-blue-500" />
-                              Moving Averages
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => runStudy(row.symbol, 'volatility_analysis')}>
-                              <Zap className="h-4 w-4 mr-2 text-rose-500" />
-                              Volatility
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => openQuantLab(row.symbol)}>
-                              <FlaskConical className="h-4 w-4 mr-2" />
-                              Quant Lab
-                              <ArrowRight className="h-3 w-3 ml-auto" />
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                        
-                        <StudyBuilderSheet
-                          symbol={row.symbol}
-                          symbolName={row.name}
-                          trigger={
-                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                              <Settings2 className="h-3 w-3" />
-                            </Button>
-                          }
-                        />
                       </div>
                     )}
                   </div>

@@ -35,7 +35,7 @@ export function Layout({ children }: LayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const isSplitScrollRoute = (location.pathname === "/" && !!user) || location.pathname === "/quant-lab";
+  const isSplitScrollRoute = location.pathname === "/" && !!user;
   // On mobile, academy/course pages own the bottom of the screen with a sticky CTA.
   const hideFloatingWidgets = (isMobile && location.pathname.startsWith("/academy")) || ["/portfolio-visualizer", "/sim-trading"].includes(location.pathname);
   // Onboarding state (we only use the banner; all modals/popups are disabled)

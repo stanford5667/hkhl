@@ -86,3 +86,4 @@
 - [x] Capture real stock chart, Business, decision, Investments Builder historical results, Buy the Dip RSI results and academy; optimize WebP and document refresh
 - [x] Replace only Research content with exact six-section copy and working search/navigation
 - [x] Verify 1440/768/390/320 layouts, primary CTA visibility, screenshot switching, keyboard tabs, 2×2 phone tabs, builder navigation, signed-in root, page metadata and unchanged signed-out homepage; build OK
+- [x] Remove Trading Lab everywhere: stock page tab, standalone /quant-lab page, sidebar/nav entries, and any link that leads to it

@@ -50,7 +50,6 @@ import {
   Play,
   Sparkles,
   Infinity,
-  FlaskConical,
   Calendar,
   Lock,
   Crown,
@@ -949,29 +948,6 @@ export function DynamicScreener({ onSelect, onComplete }: DynamicScreenerProps) 
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <h4 className="font-medium">Holdings</h4>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-7 text-xs gap-1"
-                      onClick={() => {
-                        const isExpanded = 'tickers' in selectedPortfolio;
-                        const tickers = isExpanded
-                          ? (selectedPortfolio as GeneratedPortfolioV2).tickers
-                          : (selectedPortfolio as GeneratedPortfolio).allocations.map(a => a.ticker);
-                        const weights = isExpanded
-                          ? (selectedPortfolio as GeneratedPortfolioV2).weights
-                          : (selectedPortfolio as GeneratedPortfolio).allocations.map(a => a.weight);
-                        
-                        const params = new URLSearchParams();
-                        params.set('tickers', tickers.join(','));
-                        params.set('weights', weights.join(','));
-                        params.set('mode', 'portfolio');
-                        window.location.href = `/quant-lab?${params.toString()}`;
-                      }}
-                    >
-                      <FlaskConical className="h-3 w-3" />
-                      Study Portfolio
-                    </Button>
                   </div>
                   
                   <p className="text-[10px] text-muted-foreground mb-2">

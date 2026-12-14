@@ -36,14 +36,15 @@
 - Trade decision inserts atomically replace active alerts and open Buy journal records through one database trigger; partial saves must never leave a decision without its alerts.
 - Alert checks share pure daily-range/SMA-cross math and atomically create existing in-app notifications; daily bars show touches, never claimed execution prices.
 - Trade comparisons use shared question builders and default plans for every row with identical user rules; journal R uses immutable saved entry/stop, not later plan edits.
-- Stock section tabs (Chart, Financials, News, Filings, Backtest, Trading Lab) render inside the Decide left card and mirror `?tab=`, so answers stay visible while reading evidence.
+- Stock section tabs (Chart, Financials, News, Filings, Backtest) render inside the Decide left card and mirror `?tab=`, so answers stay visible while reading evidence.
 - The Decide right card uses `CompactAnswer` (question, one sentence, meaning, plain source + Check the math); detail tiles stay behind "Show details" to keep decisions above the fold.
 - Chart drops bars via `filterBadBars` (local 21-bar median range) and reports the count in the caption/sources; bad ticks must never stretch the axis.
 - Non-trade goals show `LimitsBox` (Own/Learn limits, Hold position) from pure `limitsBox.ts`, using the same inputs as the swings/fit/size/sell answers, so the right card has no empty band and every rule links to an existing audit.
 - Floating help/chat/dev buttons are hidden on stock routes so nothing covers the decision controls.
 - Stock Overview is the only content for stock routes; StockDetailLayout hides its page-level tabs for stocks.
 - Stock keyboard commands own Cmd/Ctrl+K on stock routes so the global search does not open over the stock command dialog.
-- Stock left card tabs are Chart · Business · Themes · Portfolio impact · More (News/Filings/Backtest/Trading Lab); `?tab=financials` aliases Business and goal defaults come from `defaultSection`.
+- Stock left card tabs are Chart · Business · Themes · Portfolio impact · More (News/Filings/Backtest); `?tab=financials` aliases Business and goal defaults come from `defaultSection`.
+- The Trading Lab feature is retired: no `/quant-lab` route, page, or link may point at it.
 - Stock evidence tabs never filter answers or replace the decision path; linked takeaways publish existing tab results through TabEvidenceContext without parallel fetching or metric calculations.
 - Business tab data comes only from `stock-business` (SEC companyfacts 10-K annual facts + same-SEC-industry XBRL frame medians, cached per filing in `cached_api_data`); "How to use it" text is deterministic from `fundamentalNotes.ts`, never AI.
 - Themes are the only AI-written text: `stock-themes` cites only collected filings/news, `themeValidation.ts` drops themes with <2 distinct collected URLs, mention counts are computed in code, results cached 24h in `stock_themes`; generation requires sign-in to bound AI cost.

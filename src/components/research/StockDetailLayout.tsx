@@ -4,7 +4,6 @@ import { cn } from '@/lib/utils';
 import { TrendingUp, TrendingDown, Star, Plus } from 'lucide-react';
 import {
   LayoutDashboard, 
-  FlaskConical, 
   BarChart3, 
   Newspaper, 
   FileText, 
@@ -172,7 +171,6 @@ export const DEFAULT_STOCK_TABS: StockDetailTab[] = [
   { id: 'news', label: 'News', icon: Newspaper, question: 'What changed?' },
   { id: 'sec', label: 'Filings', icon: FileText, question: 'What is reported?' },
   { id: 'backtest', label: 'Backtest', icon: Beaker, question: 'Would a rule work?' },
-  { id: 'quant-lab', label: 'Trading Lab', icon: FlaskConical, question: 'Any reliable patterns?' },
   { id: 'analyst-social', label: 'Analyst & Social', icon: MessageCircle, question: 'What do others say?' },
 ];
 

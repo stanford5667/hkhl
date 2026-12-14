@@ -18,7 +18,6 @@ import { getCachedFullQuote } from '@/services/quoteCacheService';
 import { getAssetCategory, getAssetTypeInfo, getTabsForAssetType, type AssetCategory, type AssetTypeInfo } from '@/config/assetTypeConfig';
 
 // Lazy load heavy components to improve initial page load
-const EmbeddedQuantLab = lazy(() => import('@/components/equity/EmbeddedQuantLab').then(m => ({ default: m.EmbeddedQuantLab })));
 const StrategyBacktester = lazy(() => import('@/components/backtester/StrategyBacktester').then(m => ({ default: m.StrategyBacktester })));
 const SECFilingsPanel = lazy(() => import('@/components/research/SECFilingsPanel').then(m => ({ default: m.SECFilingsPanel })));
 const AnalystSocialPanel = lazy(() => import('@/components/research/AnalystSocialPanel').then(m => ({ default: m.AnalystSocialPanel })));
@@ -199,6 +198,15 @@ export default function PublicStockView() {
     navigate({ search: qs ? `?${qs}` : '' }, { replace: true, state: location.state });
   }, [navigate, location.state]);
 
+  // Retired sections fall back to the chart so old links never open an empty card.
+  const [retiredTabRedirected, setRetiredTabRedirected] = useState(false);
+  useEffect(() => {
+    if (activeTab === 'quant-lab' && !retiredTabRedirected) {
+      setRetiredTabRedirected(true);
+      changeTab('overview');
+    }
+  }, [activeTab, retiredTabRedirected, changeTab]);
+
   // Get asset-specific tabs - Must be before any early returns
   const assetTabs = useMemo(() => {
     if (details?.assetTypeInfo) {
@@ -212,8 +220,8 @@ export default function PublicStockView() {
   const { level: stockLevel, setLevel: setStockLevel } = useExperienceLevel();
   // Stocks: six section tabs; Decide holds the guided flow and its subtitle follows the goal.
   const stockTabs = useMemo(() => {
-    const sub: Record<string, string> = { sec: 'What was reported?', 'quant-lab': 'Any reliable patterns?' };
-    return assetTabs.filter(t => ['overview', 'financials', 'news', 'sec', 'backtest', 'quant-lab'].includes(t.id))
+    const sub: Record<string, string> = { sec: 'What was reported?' };
+    return assetTabs.filter(t => ['overview', 'financials', 'news', 'sec', 'backtest'].includes(t.id))
       .map(t => t.id === 'overview' ? { ...t, label: 'Decide', question: GOALS.find(g => g.id === stockGoal)?.tab ?? 'Should I own it?' } : { ...t, question: sub[t.id] ?? t.question });
   }, [assetTabs, stockGoal]);
   const isETF = details?.assetCategory === 'etf';
@@ -511,15 +519,6 @@ export default function PublicStockView() {
           <div className="p-3 md:p-4">
             <Suspense fallback={<TabLoader />}>
               <FinancialsSection ticker={ticker} companyName={details?.name || ticker} />
-            </Suspense>
-          </div>
-        );
-      
-      case 'quant-lab':
-        return (
-          <div className="relative h-full min-h-[600px]">
-            <Suspense fallback={<TabLoader />}>
-              <EmbeddedQuantLab ticker={ticker} companyName={details?.name || ticker} />
             </Suspense>
           </div>
         );

@@ -53,7 +53,6 @@ const NewsIntelligence = lazy(() => import('./pages/NewsIntelligence'));
 const InvestmentPlan = lazy(() => import('./pages/InvestmentPlan'));
 const SupportCenter = lazy(() => import('./pages/SupportCenter'));
 const AdminPortal = lazy(() => import('./pages/AdminPortal'));
-const QuantLab = lazy(() => import('./pages/QuantLab'));
 const BacktesterPage = lazy(() => import('./pages/Backtester'));
 const Terms = lazy(() => import('./pages/Terms'));
 const Disclosures = lazy(() => import('./pages/Disclosures'));
@@ -167,7 +166,6 @@ const App = () => {
                               <Route path="/plan" element={<Navigate to="/investment-plan" replace />} />
                               <Route path="/support" element={<SupportCenter />} />
                               <Route path="/admin" element={<AdminPortal />} />
-                              <Route path="/quant-lab" element={<QuantLab />} />
                               <Route path="/backtester" element={<BacktesterPage />} />
                               <Route path="/builder" element={<Builder />} />
                               <Route path="/chart" element={<Charting />} />

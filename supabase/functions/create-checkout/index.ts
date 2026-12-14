@@ -106,7 +106,7 @@ serve(async (req) => {
 
     let selectedPlan = "research_education";
     let billingInterval = "monthly";
-    let returnPath = "/quant-lab";
+    let returnPath = "/research";
     let affiliateCode: string | null = null;
     let enableTrial = false;
     try {
@@ -118,7 +118,7 @@ serve(async (req) => {
         billingInterval = body.billing_interval;
       }
       if (body?.return_path && typeof body.return_path === 'string') {
-        returnPath = body.return_path.startsWith('/') ? body.return_path : '/quant-lab';
+        returnPath = body.return_path.startsWith('/') ? body.return_path : '/research';
       }
       if (body?.affiliate_code && typeof body.affiliate_code === 'string') {
         affiliateCode = body.affiliate_code.trim().toUpperCase();

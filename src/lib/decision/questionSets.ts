@@ -272,7 +272,7 @@ function edgeView(id: string, title: string, s: { edge: EdgeResult; counts?: Stu
     barsCaption: 'Share of weeks that ended higher',
     forDecision: 'A pattern that fails the reliability checks could be luck rather than something you can count on.',
     evidence: L(c, 'Polygon.io daily closes · 5 years · adjusted because several patterns were tested', 'Polygon daily closes · 5 years · corrected for testing several patterns'), lesson: 'decisionFramework',
-    link: { label: L(c, 'See the full pattern test', 'Full Edge check'), tab: 'quant-lab' },
+    link: { label: L(c, 'See the full pattern test', 'Full Edge check'), tab: 'backtest' },
   }, EDGEVIEW_METHOD_VERSION, { difference: r != null && b != null ? r - b : null, chanceRange: s?.n ? 1.96 * Math.sqrt(0.25 / s.n) * 100 : null });
 }
 
@@ -424,10 +424,10 @@ export function setupChecks(c: QuestionContext, t: QuestionView, l: QuestionView
 
 const MORE: Record<string, string> = {
   business: 'financials', price: 'financials', growth: 'financials', swings: 'backtest', fit: 'backtest',
-  trend: 'backtest', habit: 'quant-lab', catalyst: 'news', loss: 'backtest', setup: 'quant-lab',
+  trend: 'backtest', habit: 'backtest', catalyst: 'news', loss: 'backtest', setup: 'backtest',
   reason: 'financials', sell: 'news', size: 'backtest', changed: 'news',
 };
-export const TAB_LABEL: Record<string, string> = { financials: 'Financials', news: 'News', sec: 'Filings', backtest: 'Backtest', 'quant-lab': 'Trading Lab' };
+export const TAB_LABEL: Record<string, string> = { financials: 'Financials', news: 'News', sec: 'Filings', backtest: 'Backtest' };
 const withMore = (qs: QuestionView[]) => qs.map(q => (MORE[q.id] ? { ...q, more: { tab: MORE[q.id], label: `More in ${TAB_LABEL[MORE[q.id]]}` } } : q));
 
 export function buildQuestions(goal: Goal, c: QuestionContext): QuestionView[] {

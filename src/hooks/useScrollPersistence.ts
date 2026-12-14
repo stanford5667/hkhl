@@ -30,7 +30,7 @@ function getMainScrollContainer(): HTMLElement | null {
 /**
  * Persist scroll positions for a specific scroll container.
  *
- * NOTE: Pass a unique `storageKey` per container (e.g. "quantlab:left" / "quantlab:right")
+ * NOTE: Pass a unique `storageKey` per container (e.g. "panel:left" / "panel:right")
  * if you want multiple independent scroll areas on the same route.
  */
 export function useScrollPersistence(
@@ -97,7 +97,7 @@ export function useScrollPersistence(
 
 /**
  * Global scroll persistence for the main layout scroll area.
- * Skips routes where the layout is intentionally non-scrollable (e.g. QuantLab split scroll).
+ * Skips routes where the layout is intentionally non-scrollable.
  */
 export function useGlobalScrollPersistence() {
   const location = useLocation();

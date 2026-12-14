@@ -310,7 +310,6 @@ export function ALAOverviewTab({
   const nextEarnings = analystData?.nextEarnings?.formatted;
 
   // Floating action handlers
-  const handleAnalyze = () => navigate(`/stock/${ticker}?tab=quant-lab`);
   const handleBacktest = () => navigate(`/stock/${ticker}?tab=backtest`);
   const watch = useStockWatch(ticker, companyName);
   const handleWatchlist = () => { void watch.toggle(); };
@@ -486,7 +485,6 @@ export function ALAOverviewTab({
         {/* Floating Action Menu */}
         <FloatingActionMenu
           secondaryActions={[
-            { id: 'analyze', icon: <Activity className="h-5 w-5" />, label: 'Analyze', onClick: handleAnalyze },
             { id: 'backtest', icon: <Activity className="h-5 w-5" />, label: 'Backtest', onClick: handleBacktest },
           ]}
         />
