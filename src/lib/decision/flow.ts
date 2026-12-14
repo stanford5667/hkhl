@@ -1,7 +1,6 @@
 export interface FlowState { step: string; reviewed: string[]; guesses: Record<string, number>; choice: string | null; savedId: string | null }
 export type FlowAction =
   | { type: 'go'; step: string }
-  | { type: 'openTab'; ids: string[] }
   | { type: 'guess'; id: string; option: number }
   | { type: 'choose'; choice: string }
   | { type: 'saved'; id: string }
@@ -23,12 +22,6 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
     case 'go': {
       const isQuestion = a.step !== SUMMARY && a.step !== SAVED;
       return { ...s, step: a.step, reviewed: isQuestion && !s.reviewed.includes(a.step) ? [...s.reviewed, a.step] : s.reviewed };
-    }
-    case 'openTab': {
-      // Opening a main tab counts its answers as seen.
-      if (!a.ids.length) return s;
-      const add = a.ids.filter(id => !s.reviewed.includes(id));
-      return { ...s, step: a.ids[0], reviewed: add.length ? [...s.reviewed, ...add] : s.reviewed };
     }
     case 'guess': return { ...s, guesses: { ...s.guesses, [a.id]: a.option } };
     case 'choose': return { ...s, choice: a.choice };

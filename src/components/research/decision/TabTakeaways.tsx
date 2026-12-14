@@ -21,7 +21,7 @@ export function TabTakeaways({ section, items, questions, onSelect }: { section:
   }).slice(0, 3);
   if (section === 'overview' || !linked.length) return null;
   const dot = ['business', 'themes', 'impact'].includes(section) ? section : 'more';
-  return <aside aria-label="What this tab tells you" className="mt-4 rounded-xl bg-secondary/20 p-3">
+  return <aside aria-label="What this tab tells you" className="mt-3 border-b border-border pb-2">
     <h3 className={cn('flex items-center gap-2 text-xs font-semibold', STOCK_TAB_CLASS[dot])}><span className="stock-tab-dot" aria-hidden="true" />What this tab tells you</h3>
     <div className="mt-1 space-y-1">{linked.map(item => <Button key={item.text} variant="link" className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs leading-5" onClick={() => onSelect(item.answer.id)}>{item.text} → {item.answer.label}</Button>)}</div>
   </aside>;

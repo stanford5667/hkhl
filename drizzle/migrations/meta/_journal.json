@@ -92,13 +92,6 @@
       "when": 1797205972783,
       "tag": "0012_start_tracking_before_atomic_positions",
       "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1797242413268,
-      "tag": "0013_stock_view_mode",
-      "breakpoints": true
     }
   ]
 }

@@ -14,8 +14,7 @@ JS="""() => {
    for(let i=0;i<parts.length;i++)for(let j=i+1;j<parts.length;j++) if(hit(r(parts[i]),r(parts[j]))) bad.push('overlap in '+t.textContent);
    parts.forEach(p=>{ if(r(p).right>r(t).right+0.5||r(p).left<r(t).left-0.5) bad.push('clipped '+t.textContent); });
  });
- if(document.querySelector('[aria-label="Decision answers"]')) bad.push('question tiles still shown');
- const panel=document.querySelector('#selected-answer'); if(panel&&panel.scrollWidth>panel.clientWidth+1) bad.push('side panel overflows');
+ document.querySelectorAll('.stock-answer-tabs [role=tab] span').forEach(s=>{ if(s.scrollWidth>s.clientWidth+1) bad.push('chip/label clipped '+s.textContent); const p=s.closest('[role=tab]'); if(r(s).left<r(p).left-0.5||r(s).right>r(p).right+0.5) bad.push('outside tile '+s.textContent)});
  return bad; }"""
 async def main():
   async with async_playwright() as pw:
@@ -24,9 +23,9 @@ async def main():
     for w,h in [(1024,800),(1050,800),(1280,800),(1440,900),(390,844)]:
       await page.set_viewport_size({"width":w,"height":h})
       await page.goto("http://localhost:8080/stock/AAPL?goal=own",wait_until="domcontentloaded")
+      tabs=page.get_by_role("tablist",name="Decision answers")
+      await expect(tabs.get_by_role("tab").first).to_be_visible()
       await expect(page.get_by_role("tab",name="Business",exact=True)).to_be_visible()
-      await page.get_by_role("tab",name="Business",exact=True).click()
-      await expect(page.get_by_role("heading",name="Is it a strong business?")).to_be_visible()
       bad=await page.evaluate(JS)
       await page.locator('[aria-label="Stock answers and decision"]').screenshot(path=str(OUT/f"right-{w}.png"))
       await page.locator('.stock-section-tabs').screenshot(path=str(OUT/f"tabs-{w}.png"))

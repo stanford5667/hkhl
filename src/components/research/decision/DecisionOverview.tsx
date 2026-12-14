@@ -1,9 +1,6 @@
 import type { AuditInput } from '@/lib/decision/provenance';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useStockViewMode } from '@/hooks/useStockViewMode';
-import { ShortVersion } from './ShortVersion';
-import { peerHealth, shortBusinessNotes } from '@/lib/decision/fundamentalNotes';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { ExperienceLevel } from '@/hooks/useExperienceLevel';
@@ -17,12 +14,13 @@ import { scoreFactor, ownHistoryAveragePe } from '@/lib/evaluation/scoreFactors'
 import { buildQuestions, evidenceDisagrees, type QuestionContext } from '@/lib/decision/questionSets';
 import { drawdownPath, lastMonths } from '@/lib/decision/priceStats';
 import { STEP_TITLE, recheckDate, type Goal } from '@/lib/decision/goals';
-import { questionsForTab, tabForQuestion } from '@/lib/decision/tabQuestions';
+import { reviewedCount } from '@/lib/decision/flow';
 import { shortDate, usd } from '@/lib/decision/format';
 import { toast } from 'sonner';
 import { PriceStrip } from './PriceStrip';
 import { SetupPanel } from './SetupPanel';
 import { CompactAnswer } from './CompactAnswer';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { filterBadBars } from '@/lib/decision/priceStats';
 import { SummaryStep } from './SummaryStep';
 import { SavedStep } from './SavedStep';
@@ -55,7 +53,7 @@ import { TradeComparison } from './TradeComparison';
 import { tradeStudies } from '@/lib/decision/tradeContext';
 import { useMarketStrip } from '@/hooks/useMarketStrip';
 import { useInvestorRules, type RulesState } from '@/hooks/useInvestorRules';
-import { useImpactData, useStockBusiness } from '@/hooks/useStockResearchTabs';
+import { useImpactData } from '@/hooks/useStockResearchTabs';
 import { useTradeJournal } from '@/hooks/useTradeJournal';
 import { evaluateAll, saveBlockers, solve, split, type RuleCtx } from '@/lib/rules/catalog';
 import { journalTotals, ruleBase } from '@/lib/rules/context';
@@ -110,10 +108,6 @@ interface Setup {
 
 function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, section, onSection, renderSection, goal, resolved, setup }: Props & { goal: Goal; resolved: ReturnType<typeof useResolvedMetrics>; setup: Setup }) {
   const { user } = useAuth();
-  const { mode } = useStockViewMode();
-  const simple = mode === 'simple';
-  const business = useStockBusiness(ticker);
-  const [inlineRules, setInlineRules] = useState(false);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024);
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1023px)');
@@ -218,15 +212,11 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
     : tabEvidence[sec] ?? [];
   const withTrend = questions[0]?.status === 'good' ? true : questions[0]?.status === 'bad' ? false : null;
   const { state, dispatch } = useDecisionFlow(ticker, goal, questions.map(q => q.id));
-  // One tab set: the side panel shows the answers the active main tab supports.
-  const tabIds = questionsForTab(goal, sec, questions.map(x => x.id));
-  const tabQuestions = tabIds.map(id => questions.find(x => x.id === id)!).filter(Boolean);
-  const activeId = selectedId && tabIds.includes(selectedId) ? selectedId : tabIds[0];
+  const activeId = selectedId ?? questions[0]?.id;
   const qIndex = Math.max(0, questions.findIndex(q => q.id === activeId));
   const q = questions[qIndex];
-  useEffect(() => { setSelectedId(null); dispatch({ type: 'openTab', ids: tabIds }); }, [sec, tabIds.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const handler = (e: Event) => { const action = (e as CustomEvent).detail; if (action === 'audit') { setPastAudit(false); setAuditOpen(true); } if (action === 'compare' && goal === 'trade') setCompareOpen(true); if (action === 'reset' && goal === 'trade' && tradePlan.suggested) storedPlan.change(tradePlan.suggested); if (action === 'rules') setRulesOpen(true); }; window.addEventListener('stock-command', handler); return () => window.removeEventListener('stock-command', handler); }, [goal, tradePlan.suggested, storedPlan.change]);
-  const pastQuestion = pastDropsQuestion(ctx);
+  const pastQuestion = goal === 'trade' ? pastDropsQuestion(ctx) : null;
   const auditQuestion = pastAudit && pastQuestion ? pastQuestion : q;
   const auditQuestions = pastQuestion ? [...questions, pastQuestion] : questions;
   useEffect(() => { panelRef.current?.scrollTo({ top: 0 }); }, [q.id]);
@@ -236,14 +226,13 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
     if (!id) return;
     if (id === 'past-drops') { setPastAudit(true); setAuditOpen(true); return; }
     setPastAudit(false);
-    const tab = tabIds.includes(id) ? null : tabForQuestion(goal, id);
-    if (tab) onSection(tab);
     setSelectedId(id);
     dispatch({ type: 'go', step: id });
   };
   const title = level === 'pro' ? STEP_TITLE[goal](ticker) : goal === 'trade' ? `Is ${ticker} a good buy for the next few weeks?` : STEP_TITLE[goal](ticker);
   const crumb = ['Decide', title];
   const peerDependent = goal !== 'trade' && peersLoading;
+  useEffect(() => { if (questions[0]) dispatch({ type: 'go', step: questions[0].id }); }, []); // select first; preserve reviewed, guesses and saved choices
 
   const onSave = async (notes: { bull_case: string; bear_case: string; sell_condition: string }) => {
     if (!user) { setAuthOpen(true); return; }
@@ -265,16 +254,15 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not save'); }
   };
 
-  const answerNode = (a: typeof q) => resolved.barsLoading || (peerDependent && ['business', 'price', 'growth', 'reason'].includes(a.id))
-    ? <div key={a.id} className="space-y-3" aria-busy="true"><p className="text-sm text-muted-foreground">{resolved.barsLoading ? 'Loading price history…' : 'Gathering sector peers…'}</p><Skeleton className="h-8" /><Skeleton className="h-24" /></div>
-    : <CompactAnswer key={a.id} eyebrow q={a} ticker={ticker} pro={level === 'pro'}
-      onAudit={() => { setPastAudit(false); setSelectedId(a.id); setAuditOpen(true); }} onAccount={() => { setEditing(true); setAuditOpen(false); }} accountMissing={!setup.accountSize && a.id === 'loss'}
+  const panel = resolved.barsLoading || (peerDependent && ['business', 'price', 'growth', 'reason'].includes(q.id))
+    ? <div className="space-y-3" aria-busy="true"><p className="text-sm text-muted-foreground">{resolved.barsLoading ? 'Loading price history…' : 'Gathering sector peers…'}</p><Skeleton className="h-8" /><Skeleton className="h-24" /></div>
+    : <CompactAnswer key={q.id} q={q} ticker={ticker} pro={level === 'pro'}
+      onAudit={() => { setPastAudit(false); setAuditOpen(true); }} onAccount={() => { setEditing(true); setAuditOpen(false); }} accountMissing={!setup.accountSize && q.id === 'loss'}
       onTab={tab => { setAuditOpen(false); onSection(tab); }}
-      learn={goal === 'learn'} guess={state.guesses[a.id]}
-      onGuess={i => { dispatch({ type: 'guess', id: a.id, option: i }); void saveGuesses({ ...state.guesses, [a.id]: i }, Math.max(0, questions.findIndex(x => x.id === a.id))); }}
+      learn={goal === 'learn'} guess={state.guesses[q.id]}
+      onGuess={i => { dispatch({ type: 'guess', id: q.id, option: i }); void saveGuesses({ ...state.guesses, [q.id]: i }, qIndex); }}
       drawdown={ctx.drawdown} bars={bars} amount={amount} />;
-  const panel = <div className="space-y-3">{tabQuestions.map(answerNode)}</div>;
-  const decisionArea = <div className="pt-3">
+  const decisionArea = <div className="border-t border-border pt-3">
     {state.savedId && state.choice && !decisionEditing
       ? <><SavedStep inline pro={level === 'pro'} goal={goal} ticker={ticker} crumb={crumb} choice={state.choice} recheckAt={recheckDate(earnings.data?.report_date)} price={livePrice} reasonCount={questions.length}
           onEdit={() => setDecisionEditing(true)} autoFocus={false} /><Button variant="link" className="h-auto p-0 text-xs" onClick={() => setEditing(true)}>Edit setup</Button></>
@@ -300,20 +288,9 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
   const planBox = goal === 'trade' ? storedPlan.loading ? <Skeleton className="h-48" /> : <TradePlanBox plan={tradePlan} rules={setup.tradeRules} account={tradeAccount} level={level} trend={questions[0]} earnings={ctx.nextEarnings}
     onChange={storedPlan.change} onReset={() => { if (tradePlan.suggested) storedPlan.change(tradePlan.suggested); }} onEditRules={() => setRulesOpen(true)}
     onAccount={() => setEditing(true)} onAudit={() => { go('loss'); setAuditOpen(true); }} saving={storedPlan.saving} error={storedPlan.error}>{rulesBox('trade')}<TradeRecordBox ticker={ticker} withTrend={withTrend} pro={level === 'pro'} /></TradePlanBox> : null;
-  const rulesKnown = !!user && ruleRows.filter(r => r.enabled).every(r => r.result !== 'unknown');
-  const rulesSummary = blockers.length ? `Buying is blocked by ${blockers.length} of your rules` : rulesKnown ? 'This amount fits within your checked limits' : 'Some of your limits cannot be checked yet';
-  const businessAnswer = buildQuestions('own', ctx).find(a => a.id === 'business');
-  const health = peerHealth(business.data?.years[business.data.years.length - 1]?.values ?? {}, business.data?.peer ?? {});
-  const businessNotes = business.data?.available ? shortBusinessNotes(business.data.years) : [];
-  const pastSummary = `${pastQuestion.tiles[0]?.value ?? '0'} similar days · typical 20-day move ${pastQuestion.tiles[1]?.value ?? 'unavailable'}`;
-  const deeperRow = (title: string, summary: string, content: ReactNode) => <details key={`${mode}:${title}`} open={simple ? undefined : true} className="rounded-2xl bg-secondary/25 p-4">
-    <summary className={cn('cursor-pointer rounded-md', FOCUS)}><span className="text-sm font-semibold">{title}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{summary}</span></summary>
-    <div className="mt-4 space-y-4">{content}</div>
-  </details>;
   return (
     <div ref={overviewRef} className="mx-auto max-w-[1200px] space-y-4">
-      <ShortVersion input={{ return3m: metrics.return_3m.value, return1y: metrics.return_1y.value, businessAnswer: businessAnswer?.quality === 'none' ? null : businessAnswer?.answer ?? null, businessStatus: businessAnswer?.status ?? 'unknown', businessNotes, signedIn: !!user, blockers: blockers.length, rulesKnown, worstDropPct: metrics.max_drawdown_1y.value }} />
-      <div className="grid grid-cols-1 gap-4 lg:h-[720px] lg:grid-cols-12 lg:gap-6">
+      <div className={cn("grid grid-cols-1 gap-4 lg:min-h-[600px] lg:grid-cols-12 lg:gap-6", goal === 'hold' && since ? 'lg:h-[calc(100dvh-236px)]' : 'lg:h-[calc(100dvh-176px)]')}>
         <TabEvidenceContext.Provider value={publishEvidence}>
         <div className={cn(CARD, 'order-1 flex min-w-0 flex-col !p-3 md:!p-4 lg:col-span-7 lg:min-h-0')}>
           <div role="tablist" aria-label="Stock sections" className="stock-section-tabs mb-2 grid shrink-0 grid-cols-5 gap-1 border-b border-border pb-2">
@@ -333,38 +310,46 @@ function Flow({ level, quoteInputs, ticker, sector, price, dayLow, dayHigh, sect
                 addValue={goal === 'trade' ? (tradePlan.shares != null && tradePlan.prices ? tradePlan.shares * tradePlan.prices.entry : null) : amount} addLabel={goal === 'trade' ? 'your trade plan' : 'amount to invest'} />
             : sec !== 'overview' && renderSection ? <div className="min-h-[480px]">{renderSection(sec)}</div>
             : <><div className={cn("flex flex-col", goal === "trade" ? "min-h-[460px] flex-[1_0_auto]" : "min-h-[420px] flex-1")}><PriceStrip bare ticker={ticker} sector={peerSector} bars={bars} goal={goal} since={goal === 'hold' ? since : null} metrics={metrics} dayLow={dayLow} dayHigh={dayHigh} price={livePrice} loading={resolved.barsLoading} error={resolved.barsError}
-                simple={simple} healthText={health.text}
                 level={level} tradePrices={goal === 'trade' && !storedPlan.loading && !storedPlan.error ? tradePlan.prices : null} floor={tradePlan.floor} onPlanChange={storedPlan.change} /></div>
-              </>}
+              {pastQuestion && !resolved.barsLoading && <div className="mt-2 shrink-0"><PastDropsPanel q={pastQuestion} pro={level === 'pro'} onAudit={() => { setPastAudit(true); setAuditOpen(true); }} /></div>}</>}
           </div>
         </div>
         </TabEvidenceContext.Provider>
         <section className="order-2 flex min-w-0 flex-col rounded-2xl border border-border bg-card p-3 md:p-4 lg:col-span-5 lg:min-h-0 lg:overflow-y-auto" aria-label="Stock answers and decision">
           <div className="order-1 shrink-0">
             {goal === 'hold' && since && <p className="mb-3 rounded-xl border border-cta/40 bg-cta/10 px-3 py-2 text-sm text-foreground">You bought {ticker} on {shortDate(since)}{holding?.costPerShare ? ` at ${usd(holding.costPerShare, 2)}` : ''}. Here's what to review.</p>}
-            <h2 className="sr-only">{title}</h2>
+            <div className="mb-2 flex items-start justify-between gap-3"><h2 className="text-base font-semibold leading-snug text-foreground">{title}</h2><span className="shrink-0 text-xs text-muted-foreground">{reviewedCount(state, questions.map(q => q.id))} of {questions.length} seen</span></div>
+            <TooltipProvider delayDuration={200}>
+            <div role="tablist" aria-label="Decision answers" className="stock-answer-tabs grid gap-1 [grid-template-columns:repeat(auto-fit,minmax(76px,1fr))]"
+              onKeyDown={e => {
+                if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+                e.preventDefault();
+                const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+                const visibleIndex = Math.max(0, questions.findIndex(answer => answer.id === q.id));
+                const index = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (visibleIndex + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+                tabs[index]?.focus(); tabs[index]?.click();
+              }}>
+              {questions.map(answer => {
+                const reason = answer.short === '—' ? (answer.answer && answer.answer !== 'Not available yet' ? answer.answer : 'Not available yet: the data for this answer is missing') : null;
+                const btn = <Button variant="outline" key={answer.id} id={`answer-tab-${answer.id}`} role="tab" aria-selected={q.id === answer.id} aria-controls="selected-answer" tabIndex={q.id === answer.id ? 0 : -1} onClick={() => go(answer.id)}
+                  aria-description={reason ?? undefined} aria-label={`${answer.label}: ${answer.short === '—' ? 'Not available yet' : answer.short}`} title={`${answer.label}: ${answer.short === '—' ? 'Not available yet' : answer.short}`}
+                  className={cn('h-auto min-h-[64px] !rounded-md min-w-0 flex-col justify-between gap-1 whitespace-normal border px-1.5 py-1.5 text-center text-xs', q.id === answer.id ? 'border-cta bg-cta/10 text-foreground' : 'border-border text-muted-foreground hover:bg-secondary/50 hover:text-foreground')}>
+                  <span className="flex min-h-8 w-full items-center justify-center break-words text-xs font-medium leading-4 [hyphens:auto]">{answer.label}</span><span className={cn('w-full whitespace-nowrap rounded border px-0.5 py-0.5 text-xs leading-4', CHIP[answer.status])}>{answer.chip}</span>
+                </Button>;
+                return reason ? <Tooltip key={answer.id}><TooltipTrigger asChild>{btn}</TooltipTrigger><TooltipContent className="max-w-[240px] text-xs">{reason}</TooltipContent></Tooltip> : btn;
+              })}
+            </div>
+            </TooltipProvider>
+            <TabTakeaways section={sec} items={takeaways} questions={questions} onSelect={go} />
           </div>
-          <div ref={panelRef} id="selected-answer" aria-label="Answer for this tab" className="order-2 pb-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1" aria-live="polite">
+          <div ref={panelRef} id="selected-answer" role="tabpanel" aria-labelledby={`answer-tab-${q.id}`} className="order-2 py-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1" aria-live="polite">
             {panel}
-            <TabTakeaways section={sec} items={takeaways} questions={tabQuestions} onSelect={go} />
-            {!simple && <div className="mt-3">{goal === 'trade' ? planBox : limitsNode}</div>}
+            <div className="mt-3">{goal === 'trade' ? planBox : limitsNode}</div>
           </div>
-          {simple && <div className="order-3 mt-3 rounded-xl bg-warning/10 p-3">
-            <p className="text-xs leading-5">{rulesSummary} · <button type="button" aria-expanded={inlineRules} className={cn('text-cta hover:underline', FOCUS)} onClick={() => setInlineRules(v => !v)}>Review rules</button></p>
-            {inlineRules && <div className="mt-3">{goal === 'trade' ? planBox : limitsNode ?? rulesBox('own', false)}</div>}
-          </div>}
           <div className="order-4 shrink-0">{decisionArea}</div>
         </section>
       </div>
-      <section aria-label="Dig deeper" className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Dig deeper</h2>
-        {deeperRow('What happened after past drops like this?', resolved.barsLoading ? 'Loading price history…' : pastSummary,
-          <><PastDropsPanel q={pastQuestion} pro={level === 'pro'} onAudit={() => { setPastAudit(true); setAuditOpen(true); }} /><p className="text-xs text-muted-foreground">Pattern check: {studies.setup?.edge.verdict ?? 'not enough data'}. Historical results are not a forecast.</p></>)}
-        {deeperRow('Your rules', rulesSummary, goal === 'trade' ? planBox : limitsNode ?? rulesBox('own', false))}
-        {deeperRow('Compared with alternatives', 'Same questions, side by side with similar stocks', goal === 'trade'
-          ? <TradeComparison ctx={ctx} sector={peerSector} open={compareOpen} onOpenChange={setCompareOpen} />
-          : <p className="text-sm text-muted-foreground">Side-by-side comparisons are available for the Trade goal. For this goal, open another stock and review the same questions.</p>)}
-      </section>
+      {goal === 'trade' && !resolved.barsLoading && <TradeComparison ctx={ctx} sector={peerSector} open={compareOpen} onOpenChange={setCompareOpen} />}
       <Dialog open={editing} onOpenChange={setEditing}><DialogContent className="max-h-[90dvh] max-w-[720px] overflow-y-auto">
         <DialogTitle className="sr-only">Edit setup</DialogTitle><DialogDescription className="sr-only">Goal, amount, drop limit and account size</DialogDescription>
         <SetupPanel ticker={ticker} goal={goal} holds={setup.holds} amount={amount} limit={limit} accountSize={setup.accountSize} onChange={setup.onSetup} onGoal={g => { if (g !== goal) setup.setGoal(g); }} onDone={() => setEditing(false)} />

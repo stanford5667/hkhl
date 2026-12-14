@@ -7620,7 +7620,6 @@ export type Database = {
           rules_preset: string | null
           setup_amount_usd: number | null
           stock_goal: string | null
-          stock_view_mode: string | null
           trade_rules_updated_at: string | null
           trading_part_pct: number
           updated_at: string
@@ -7640,7 +7639,6 @@ export type Database = {
           rules_preset?: string | null
           setup_amount_usd?: number | null
           stock_goal?: string | null
-          stock_view_mode?: string | null
           trade_rules_updated_at?: string | null
           trading_part_pct?: number
           updated_at?: string
@@ -7659,7 +7657,6 @@ export type Database = {
           rules_preset?: string | null
           setup_amount_usd?: number | null
           stock_goal?: string | null
-          stock_view_mode?: string | null
           trade_rules_updated_at?: string | null
           trading_part_pct?: number
           updated_at?: string

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { amountWithinLimit, swingsVerdict } from '@/lib/decision/swingsVerdict';
 import { validAmount, chooseDefaultGoal, dropLimitFromQuestionnaire, recheckDate } from '@/lib/decision/goals';
 import { bhAdjust, edgeCheck } from '@/lib/decision/edgeCheck';
-import { questionsForTab, tabForQuestion } from '@/lib/decision/tabQuestions';
 import { flowReducer, initialFlow, nextStep, prevStep, reviewedCount, stepOrder } from '@/lib/decision/flow';
 
 describe('swingsVerdict: ratio = worst drop ÷ limit', () => {
@@ -94,41 +93,5 @@ describe('a question with id "setup" counts as seen', () => {
     const order = stepOrder(['trend', 'setup']);
     const s = flowReducer(initialFlow(order), { type: 'go', step: 'setup' });
     expect(reviewedCount(s, ['trend', 'setup'])).toBe(2);
-  });
-});
-
-describe('one tab set: the side panel follows the active tab', () => {
-  const own = ['business', 'price', 'growth', 'swings', 'fit'];
-  const trade = ['trend', 'habit', 'catalyst', 'loss', 'setup'];
-  it('own goal maps each tab to its answer', () => {
-    expect(questionsForTab('own', 'overview', own)).toEqual(['swings']);
-    expect(questionsForTab('own', 'business', own)).toEqual(['business', 'price']);
-    expect(questionsForTab('learn', 'themes', own)).toEqual(['growth']);
-    expect(questionsForTab('own', 'impact', own)).toEqual(['fit']);
-    expect(questionsForTab('own', 'news', own)).toEqual(['growth']);
-    expect(questionsForTab('own', 'sec', own)).toEqual(['business']);
-    expect(questionsForTab('own', 'backtest', own)).toEqual(['price']);
-    expect(questionsForTab('own', 'financials', own)).toEqual(['business', 'price']);
-  });
-  it('trade goal maps each tab to its answer', () => {
-    expect(questionsForTab('trade', 'overview', trade)).toEqual(['trend']);
-    expect(questionsForTab('trade', 'business', trade)).toEqual(['setup']);
-    expect(questionsForTab('trade', 'themes', trade)).toEqual(['catalyst']);
-    expect(questionsForTab('trade', 'impact', trade)).toEqual(['loss']);
-    expect(questionsForTab('trade', 'news', trade)).toEqual(['catalyst']);
-    expect(questionsForTab('trade', 'sec', trade)).toEqual(['setup']);
-    expect(questionsForTab('trade', 'backtest', trade)).toEqual(['habit']);
-  });
-  it('every answer has a tab that shows it', () => {
-    own.forEach(id => expect(tabForQuestion('own', id)).not.toBeNull());
-    trade.forEach(id => expect(tabForQuestion('trade', id)).not.toBeNull());
-    ['reason', 'sell', 'size', 'changed'].forEach(id => expect(tabForQuestion('hold', id)).not.toBeNull());
-  });
-  it('opening a tab marks its answers seen without losing earlier ones', () => {
-    let s = initialFlow(stepOrder(own));
-    s = flowReducer(s, { type: 'openTab', ids: ['business', 'price'] });
-    s = flowReducer(s, { type: 'openTab', ids: ['growth'] });
-    expect(s.reviewed).toEqual(['business', 'price', 'growth']);
-    expect(s.step).toBe('growth');
   });
 });

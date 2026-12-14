@@ -29,7 +29,7 @@
 - Preserve provider identity and supplied timestamps through price, SEC, earnings and preference paths; leave unknown timestamps/providers explicit instead of inferring them.
 - Number reports permit authenticated self-inserts and administrator reads only; CSV exports escape spreadsheet formulas.
 
-- Decide uses the active tab's answers and inline summary/saved controls; reuse the flow reducer for reviewed questions and persisted choices so layout changes do not alter saved records.
+- Decide uses one selected answer and inline summary/saved controls; reuse the flow reducer for reviewed questions and persisted choices so layout changes do not alter saved records.
 - Trade-only plan defaults, sizing, weekday holding dates and audits use the pure `tradePlan` module; editable prices persist separately from immutable saved decisions so later edits never rewrite a saved decision.
 - Past-drop results use the same distance condition as `similarSetupStudy`, with a distinct 20-session sample and daily-low stop touches; daily bars cannot establish intraday stop/target ordering.
 
@@ -37,7 +37,7 @@
 - Alert checks share pure daily-range/SMA-cross math and atomically create existing in-app notifications; daily bars show touches, never claimed execution prices.
 - Trade comparisons use shared question builders and default plans for every row with identical user rules; journal R uses immutable saved entry/stop, not later plan edits.
 - Stock section tabs (Chart, Financials, News, Filings, Backtest) render inside the Decide left card and mirror `?tab=`, so answers stay visible while reading evidence.
-- One tab set; the side panel follows the active tab: `tabQuestions.ts` maps tab+goal to answers shown as eyebrow + `CompactAnswer`, then that tab's takeaways, then the decision. Opening a tab marks its answers seen; no question tiles.
+- The Decide right card uses `CompactAnswer` (question, one sentence, meaning, plain source + Check the math); detail tiles stay behind "Show details" to keep decisions above the fold.
 - Chart drops bars via `filterBadBars` (local 21-bar median range) and reports the count in the caption/sources; bad ticks must never stretch the axis.
 - Non-trade goals show `LimitsBox` (Own/Learn limits, Hold position) from pure `limitsBox.ts`, using the same inputs as the swings/fit/size/sell answers, so the right card has no empty band and every rule links to an existing audit.
 - Floating help/chat/dev buttons are hidden on stock routes so nothing covers the decision controls.
@@ -67,6 +67,6 @@
 
 - Investment historical charts request the optional exact compounded series from `ai-calculate-metrics`; headline metrics and chart use the same return path, preventing independent-fetch drift while other callers retain their current response.
 
-- Research owns its product showcase and route-specific metadata; signed-out 2x feature close-ups stay in `public/screenshots` with refresh notes and numbered overlays rendered by Research. Showcase tabs/content share a 1100px wrapper; bands span the content area. Home retains the signed-out root to isolate audiences.
-- Stock section tabs never overlap or clip: they drop the icon, then use short labels via container queries. `scripts/visual/stock_layout_check.py` guards 1024–1440px and phone.
+- Research owns its product showcase and route-specific metadata; real WebP screenshots stay in `public/screenshots` with refresh notes, while Home retains the signed-out root content to isolate the two audiences.
+- Stock section tabs and answer tiles never overlap or clip: tabs drop the icon, then use short labels via container queries; answer tiles wrap with auto-fit. `scripts/visual/stock_layout_check.py` guards 1024–1440px and phone.
 - Firecrawl calls use the v2 API and read search results from `data.web` (normalized to a flat array); v1 was retired and returns 410.
