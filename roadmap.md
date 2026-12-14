@@ -1,9 +1,10 @@
 # Roadmap
 ## Unified Investments Builder
-- [ ] Add owner-only portfolio stages, saved mixes and atomic paper-tracking commands
-- [ ] Replace stacked tools with welcome, guided build, results and portfolio detail
-- [ ] Integrate holdings-led Protect & earn using real option chains
-- [ ] Verify guest and signed-in flows, legacy links, mobile layout and regression tests
+- [x] Add owner-only portfolio stages, saved mixes and atomic paper-tracking commands
+- [x] Replace stacked tools with welcome, guided build, results and portfolio detail
+- [x] Integrate holdings-led Protect & earn, real-chain contract selection, controlled payoff and transactional paper options
+- [x] Verify templates, quiz, historical results before sign-in, draft save, tracking, mix edit, auth-intent resumption, legacy links, mobile table containment and fixture-only option save; 20 new regression checks passed; final full suite: 406 passed, six known failures plus one empty suite; final guest layouts 320/390/768/1280 and standalone Options Analyzer passed
+- [ ] Verify options contracts and paper add against live Tradier data — blocked by provider rejecting the configured access token
 ## Signed-out homepage
 - [x] Add a guest-only homepage at / while signed-in users keep the existing Research page
 - [x] Add hero, path picker, workflow, three-strategy demo, proof, plan comparison, FAQ, CTA and legal footer

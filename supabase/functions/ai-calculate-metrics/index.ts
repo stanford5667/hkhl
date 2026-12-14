@@ -1,6 +1,6 @@
 import { buildPortfolioSeries } from "./portfolioSeries.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2";
 import { logApiUsage, startTimer, getElapsedMs, estimateCost } from "../_shared/api-usage-logger.ts";
 
 const corsHeaders = {
