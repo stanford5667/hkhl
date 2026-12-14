@@ -287,7 +287,7 @@ serve(async (req) => {
         // Try scraping Yahoo Finance earnings calendar
         const yahooUrl = 'https://finance.yahoo.com/calendar/earnings';
         
-        const firecrawlResponse = await fetch('https://api.firecrawl.dev/v1/scrape', {
+        const firecrawlResponse = await fetch('https://api.firecrawl.dev/v2/scrape', {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${firecrawlKey}`,
@@ -365,7 +365,7 @@ serve(async (req) => {
           
           const nasdaqUrl = 'https://www.nasdaq.com/market-activity/earnings';
           
-          const nasdaqResponse = await fetch('https://api.firecrawl.dev/v1/scrape', {
+          const nasdaqResponse = await fetch('https://api.firecrawl.dev/v2/scrape', {
             method: 'POST',
             headers: {
               'Authorization': `Bearer ${firecrawlKey}`,

@@ -68,3 +68,4 @@
 
 - Research owns its product showcase and route-specific metadata; real WebP screenshots stay in `public/screenshots` with refresh notes, while Home retains the signed-out root content to isolate the two audiences.
 - Stock section tabs and answer tiles never overlap or clip: tabs drop the icon, then use short labels via container queries; answer tiles wrap with auto-fit. `scripts/visual/stock_layout_check.py` guards 1024–1440px and phone.
+- Firecrawl calls use the v2 API and read search results from `data.web` (normalized to a flat array); v1 was retired and returns 410.

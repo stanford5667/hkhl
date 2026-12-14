@@ -139,7 +139,7 @@ class FirecrawlQuotaError extends Error {
 }
 
 async function firecrawlSearch(apiKey: string, query: string, limit: number = 5) {
-  const response = await fetch('https://api.firecrawl.dev/v1/search', {
+  const response = await fetch('https://api.firecrawl.dev/v2/search', {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${apiKey}`,
@@ -157,14 +157,18 @@ async function firecrawlSearch(apiKey: string, query: string, limit: number = 5)
     if (response.status === 402) {
       throw new FirecrawlQuotaError('Firecrawl quota exhausted - using mock data');
     }
-    throw new Error(`Firecrawl search failed: ${response.status}`);
+    const body = await response.text();
+    throw new Error(`Firecrawl search failed: ${response.status} ${body.slice(0, 300)}`);
   }
   
-  return response.json();
+  const json = await response.json();
+  // v2 returns results under data.web; keep callers reading a flat data array
+  const web = Array.isArray(json?.data) ? json.data : (json?.data?.web ?? []);
+  return { ...json, data: web };
 }
 
 async function firecrawlScrape(apiKey: string, url: string) {
-  const response = await fetch('https://api.firecrawl.dev/v1/scrape', {
+  const response = await fetch('https://api.firecrawl.dev/v2/scrape', {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${apiKey}`,

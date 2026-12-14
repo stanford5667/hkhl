@@ -253,7 +253,7 @@ async function enhanceWithEstimates(
     // Search for historical earnings estimates
     const searchQuery = `${ticker} earnings history EPS estimate actual surprise beat miss`;
     
-    const searchResponse = await fetch('https://api.firecrawl.dev/v1/search', {
+    const searchResponse = await fetch('https://api.firecrawl.dev/v2/search', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${firecrawlApiKey}`,
@@ -273,7 +273,8 @@ async function enhanceWithEstimates(
       return earnings;
     }
 
-    const searchData = await searchResponse.json();
+    const searchJson = await searchResponse.json();
+    const searchData = { ...searchJson, data: Array.isArray(searchJson?.data) ? searchJson.data : (searchJson?.data?.web ?? []) };
     
     if (searchData.data && searchData.data.length > 0) {
       // Try to extract estimates from search results

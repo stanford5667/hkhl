@@ -89,7 +89,7 @@ async function scrapeFinancialData(
     // Search for the company's 10-K filing with financial data
     const searchQuery = `${ticker} ${companyName} 10-K annual report income statement revenue net income site:sec.gov`;
     
-    const searchResponse = await fetch('https://api.firecrawl.dev/v1/search', {
+    const searchResponse = await fetch('https://api.firecrawl.dev/v2/search', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${firecrawlApiKey}`,
@@ -112,7 +112,8 @@ async function scrapeFinancialData(
       return await fetchSECXBRLData(ticker);
     }
 
-    const searchData = await searchResponse.json();
+    const searchJson = await searchResponse.json();
+    const searchData = { ...searchJson, data: Array.isArray(searchJson?.data) ? searchJson.data : (searchJson?.data?.web ?? []) };
     console.log(`[Firecrawl] Found ${searchData.data?.length || 0} results`);
 
     // Try to extract financial data from search results
