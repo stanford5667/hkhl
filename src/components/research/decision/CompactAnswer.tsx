@@ -26,6 +26,8 @@ export function plainSourceLine(q: QuestionView, ticker: string, pro: boolean): 
 }
 
 interface Props {
+  /** Show the question as a small uppercase eyebrow above the answer. */
+  eyebrow?: boolean;
   q: QuestionView; ticker: string; pro: boolean;
   onAudit: () => void; onAccount: () => void; accountMissing: boolean; onTab: (tab: string) => void;
   learn: boolean; guess: number | undefined; onGuess: (i: number) => void;
@@ -41,7 +43,7 @@ export function CompactAnswer(p: Props) {
   const kind = q.audit.steps.some(s => s.kind === 'calculated') ? 'calculated' : q.audit.steps.some(s => s.kind === 'provider') ? 'provider' : 'user';
   return (
     <article aria-labelledby={`q-${q.id}`} className="rounded-xl border border-border bg-secondary/20 p-3">
-      <h3 id={`q-${q.id}`} className="text-[15px] font-semibold leading-snug text-foreground">{q.title}</h3>
+      <h3 id={`q-${q.id}`} className={p.eyebrow ? 'text-xs font-semibold uppercase tracking-wide text-muted-foreground' : 'text-[15px] font-semibold leading-snug text-foreground'}>{q.title}</h3>
       {askFirst ? (
         <div className="mt-2 space-y-2">
           <p className="text-sm text-foreground">Your turn first: what do you think?</p>

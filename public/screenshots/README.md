@@ -2,7 +2,7 @@
 
 These are actual preview captures, not mockups. Capture at 1440px wide in the dark theme, with no cursor, sign-in dialog, sidebar, top navigation, or floating help/data control. Do not edit numbers or replace missing values. Wait for prices, answers, and chart animations to finish before capturing.
 
-- `stock-chart.webp`: `/stock/AAPL?goal=own&tab=overview`, capture the content containing AAPL, Chart and “Should I own AAPL?”. Use a roughly 1100px-high desktop viewport so the chart and decisions fit together.
+- `stock-chart.webp`: `/stock/AAPL?goal=own&tab=overview`, capture the content containing AAPL, the section tabs and the side panel (it follows the active tab). Use a roughly 1100px-high desktop viewport so the chart and decisions fit together.
 - `stock-business.webp`: same page, select Business and wait for the “Is it a healthy business?” table. Capture the table together with the decision panel.
 - `decision.webp`: crop just the region labelled “Stock answers and decision” from the stock page, signed out to avoid exposing private portfolio balances.
 - `portfolio.webp`: Investments Builder → Start from a template → Classic 60/40 → See past performance. Capture the “Past performance results” section after the full chart appears. This is a real historical simulation, not live trading. A public-safe portfolio detail can replace this later; do not publish private holdings without permission.
