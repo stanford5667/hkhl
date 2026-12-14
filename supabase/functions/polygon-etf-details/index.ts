@@ -171,7 +171,7 @@ type ExtractedETFPageData = {
   sectorBreakdown?: Array<{ sector?: string | null; weightPercent?: number | null }> | null;
 };
 
-const FIRECRAWL_BASE_URL = "https://api.firecrawl.dev/v1";
+const FIRECRAWL_BASE_URL = "https://api.firecrawl.dev/v2";
 
 function getFirecrawlApiKey() {
   // prefer connector-managed key if present
@@ -238,7 +238,7 @@ async function firecrawlSearch(query: string, apiKey: string): Promise<Firecrawl
     throw new Error(`Firecrawl search failed [${res.status}]: ${text.slice(0, 300)}`);
   }
 
-  return parsed?.data || [];
+  return Array.isArray(parsed?.data) ? parsed.data : (parsed?.data?.web ?? []);
 }
 
 async function firecrawlExtract(url: string, apiKey: string): Promise<ExtractedETFPageData | null> {
