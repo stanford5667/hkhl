@@ -61,8 +61,8 @@ export function CompactAnswer(p: Props) {
         )}
         <p className="mt-1 text-sm leading-snug text-foreground">{q.short === '—' ? `— · ${q.answer && q.answer !== 'Not available yet' ? q.answer : 'Not available yet'}` : q.answer}</p>
         <p className="mt-1 text-[13px] leading-snug text-muted-foreground"><span className="font-medium">What this means:</span> {q.forDecision}</p>
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><SourceBadge kind={kind} /><span className="truncate" title={plainSourceLine(q, p.ticker, p.pro)}>{plainSourceLine(q, p.ticker, p.pro)}</span></span>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <span className="flex min-w-0 basis-full items-start gap-2 text-xs text-muted-foreground"><SourceBadge kind={kind} /><span className="min-w-0 break-words" title={plainSourceLine(q, p.ticker, p.pro)}>{plainSourceLine(q, p.ticker, p.pro)}</span></span>
           <Button variant="outline" size="sm" className="h-7 shrink-0 px-2 text-xs" onClick={p.onAudit}>Check the math ▸</Button>
         </div>
         {p.accountMissing && <Button variant="link" className="h-auto whitespace-normal p-0 text-left text-xs" onClick={p.onAccount}>Add your account size to see this as % of your account</Button>}

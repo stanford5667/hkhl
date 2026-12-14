@@ -1147,3 +1147,12 @@
   .investments-experience [class*="text-[10px]"], .investments-experience [class*="text-[11px]"], .investments-experience [class*="text-[9px]"] { font-size: 12px; }
   .investments-experience [role="tabpanel"] { min-width: 0; }
 }
+
+/* Stock section tabs: drop the icon first, then use short labels, never overlap. */
+.stock-section-tabs { container-type: inline-size; }
+.stock-tab-label-short { display: none; }
+@container (max-width: 560px) { .stock-section-tabs .stock-tab-icon { display: none; } }
+@container (max-width: 420px) {
+  .stock-section-tabs .stock-tab-label-full { display: none; }
+  .stock-section-tabs .stock-tab-label-short { display: inline; }
+}
