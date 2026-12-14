@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const SCREENS = [
-  { id: "research", title: "Research with AI", subtitle: "Guided answers on any stock", image: "stock-business", caption: "Stock research · Is it a healthy business?", alt: "AAPL Business tab showing SEC financial measures, five-year trends and the Should I own AAPL decision panel", icon: ChartCandlestick },
+  { id: "research", title: "Research", subtitle: "Guided answers on any stock", image: "stock-business", caption: "Stock research · Is it a healthy business?", alt: "AAPL Business tab showing SEC financial measures, five-year trends and the Should I own AAPL decision panel", icon: ChartCandlestick },
   { id: "portfolio", title: "Build a portfolio", subtitle: "Templates, sliders, instant estimate", image: "portfolio", caption: "Investments Builder", alt: "Investments Builder historical results for a Classic 60/40 mix, with portfolio growth versus cash and risk metrics", icon: PieChart },
   { id: "learn", title: "Learn", subtitle: "92 lessons from fund managers", image: "academy", caption: "Academy · Investment Masterclass", alt: "Investment Masterclass course header with four modules, 92 lessons, lesson preview and membership card", icon: BookOpen },
 ] as const;
