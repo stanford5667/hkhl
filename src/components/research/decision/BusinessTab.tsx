@@ -68,8 +68,8 @@ export function BusinessTab({ ticker, pro }: { ticker: string; pro: boolean }) {
   if (q.isLoading) return (
     <div className="space-y-3 p-1" aria-busy="true">
       <p className="text-sm text-muted-foreground">Reading SEC filings…</p>
-      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))' }}>
-        {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-48 rounded-2xl" />)}
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
+        {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-36 rounded-xl" />)}
       </div>
     </div>);
   if (q.error || !d?.available) return <p className="p-2 text-sm text-muted-foreground">— · Not available yet. {d?.reason ?? 'SEC data could not be loaded.'}</p>;
@@ -90,20 +90,20 @@ export function BusinessTab({ ticker, pro }: { ticker: string; pro: boolean }) {
       {groupMeasures(rows).map(g => (
         <section key={g.title} aria-label={g.title} className="space-y-3">
           <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">{g.title}</h3>
-          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))' }}>
+          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
             {g.rows.map(({ m, series, latest, cmp, median, vs, tone, note }) => {
               const bar = barPositions(cmp, median);
               const fillCls = valueTone(m, vs) === 'text-success' ? 'bg-success' : valueTone(m, vs) === 'text-destructive' ? 'bg-destructive' : 'bg-cta';
               const label = pro ? m.pro : m.plain;
               return (
-                <article key={m.id} className="flex flex-col gap-3 rounded-2xl bg-muted/40 p-5">
+                <article key={m.id} className="flex flex-col gap-2 rounded-xl bg-muted/40 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-sm text-muted-foreground">{label}</span>
                     <span className="shrink-0" title={tone === 'good' ? 'Improving over 5 years' : tone === 'bad' ? 'Worsening over 5 years' : '5-year trend'}><Sparkline values={series} tone={tone} /></span>
                   </div>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <button type="button" onClick={() => open(m)} className={cn('rounded font-mono text-[28px] font-semibold leading-none tabular-nums underline-offset-4 hover:underline', FOCUS, valueTone(m, vs))}
+                      <button type="button" onClick={() => open(m)} className={cn('rounded font-mono text-[22px] font-semibold leading-none tabular-nums underline-offset-4 hover:underline', FOCUS, valueTone(m, vs))}
                         aria-label={`${m.plain} ${fmtMeasure(m.kind, latest)}, ${vs ? VS_TEXT[vs].toLowerCase() : 'no peer comparison'}. Check the math`}>{fmtMeasure(m.kind, latest)}</button>
                       {vs && <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', pillTone(m, vs))}>{VS_TEXT[vs]}</span>}
                     </div>
@@ -120,7 +120,7 @@ export function BusinessTab({ ticker, pro }: { ticker: string; pro: boolean }) {
                       </div>
                     </div>
                   )}
-                  <p className="text-sm leading-relaxed">{note}</p>
+                  <p className="text-[13px] leading-snug">{note}</p>
                   <button type="button" onClick={() => open(m)} className={cn('mt-auto self-start rounded text-xs text-cta hover:underline', FOCUS)}>Check the math ▸</button>
                 </article>);
             })}
